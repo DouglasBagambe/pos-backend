@@ -6,7 +6,7 @@ export class NumberFormatter {
 
   private providerCodesMobileOnly: Record<string, string[]> = {
     airtel: ['70', '75', '74'],
-    mtn: ['77', '78', '76'],
+    mtn: ['77', '78', '76', '79'],
   };
 
   /**

@@ -22,7 +22,7 @@ jobs:
       - name: Install SSH + Rsync
         run: sudo apt-get update && sudo apt-get install -y sshpass rsync
 
-      - name: Deploy API
+      - name: Deploy BPOS API
         run: |
           sshpass -p "${{ secrets.VM_PASSWORD }}" ssh -o StrictHostKeyChecking=no ${{ secrets.VM_USER }}@${{ secrets.VM_HOST }} << 'EOF'
             set -e
@@ -44,7 +44,7 @@ jobs:
 
             which pm2 || echo "⚠️ PM2 not found in environment"
 
-            echo "🔄 Restarting PM2 process inside mamba env..."
+            echo "🔄 Restarting PM2 process..."
             pm2 reload bpos --update-env 
 
             echo "⏳ Waiting for service stabilization..."
@@ -53,7 +53,7 @@ jobs:
             echo "📊 PM2 Process Info:"
             pm2 info bpos
 
-            echo "✅ API deployed successfully!"
+            echo "✅ BPOS API deployed successfully!"
           EOF
 
       - name: Notify on Failure
