@@ -1,6 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { GeneralWebsocketGateway } from './websocket.gateway';
-import { AuthService } from '../auth/services/auth.service';
+import { AuthService } from '../modules/auth/services/auth.service';
 import { ConfigService } from '@nestjs/config';
 
 describe('GeneralWebsocketGateway', () => {

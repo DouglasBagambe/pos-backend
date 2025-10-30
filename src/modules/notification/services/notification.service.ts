@@ -18,10 +18,7 @@ import { InjectQueue } from '@nestjs/bullmq';
 import { Queue } from 'bullmq';
 import { NotificationDelivery } from '../entities/notification-delivery.entity';
 import { CreateNotificationDto } from '../dto/create-notification.dto';
-import {
-  AlertNotificationDto,
-  EscalationNotificationDto,
-} from 'src/modules/alerts/dto/alert-notification.dto';
+
 const templateContent = fs.readFileSync('src/templates/email.template.hbs', 'utf-8');
 
 @Injectable()
@@ -285,101 +282,4 @@ export class NotificationService {
     return otp;
   }
 
-  /// alerts
-
-  async sendAlertNotification(alertData: AlertNotificationDto): Promise<void> {
-    this.logger.debug(`Sending alert notification for alert ${alertData.alertId}`);
-
-    try {
-      // Get notification recipients based on severity
-      const recipients = await this.getAlertRecipients(alertData.severity);
-
-      // Send email notifications
-      await this.sendEmailNotification({
-        recipients,
-        subject: `${alertData.severity} Alert: ${alertData.orderId}`,
-        template: 'alert-notification',
-        data: alertData,
-      });
-
-      // Send SMS for critical alerts
-      if (alertData.severity === 'CRITICAL') {
-        await this.sendSMSNotification({
-          recipients: recipients.filter(r => r.phone),
-          message: `CRITICAL ALERT: Order ${alertData.orderId} - ${alertData.reason}`,
-        });
-      }
-
-      this.logger.log(`Alert notification sent successfully for alert ${alertData.alertId}`);
-    } catch (error) {
-      this.logger.error(`Failed to send alert notification: ${error.message}`, error.stack);
-    }
-  }
-
-  async sendEscalationNotification(escalationData: EscalationNotificationDto): Promise<void> {
-    this.logger.debug(`Sending escalation notification for alert ${escalationData.alertId}`);
-
-    try {
-      // Get senior staff recipients
-      const recipients = await this.getEscalationRecipients();
-
-      await this.sendEmailNotification({
-        recipients,
-        subject: `Alert Escalated: ${escalationData.orderId}`,
-        template: 'escalation-notification',
-        data: escalationData,
-      });
-
-      this.logger.log(
-        `Escalation notification sent successfully for alert ${escalationData.alertId}`,
-      );
-    } catch (error) {
-      this.logger.error(`Failed to send escalation notification: ${error.message}`, error.stack);
-    }
-  }
-
-  private async getAlertRecipients(severity: string): Promise<any[]> {
-    // Implementation to get recipients based on severity
-    // This would typically query user roles and notification preferences
-    const recipients = [];
-
-    switch (severity) {
-      case 'CRITICAL':
-        recipients.push(
-          { email: 'senior-analyst@postbank.co.ug', phone: '+256700000001' },
-          { email: 'manager@postbank.co.ug', phone: '+256700000002' },
-        );
-        break;
-      case 'HIGH':
-        recipients.push(
-          { email: 'analyst@postbank.co.ug', phone: '+256700000003' },
-          { email: 'supervisor@postbank.co.ug' },
-        );
-        break;
-      default:
-        recipients.push({ email: 'alerts@postbank.co.ug' });
-    }
-
-    return recipients;
-  }
-
-  private async getEscalationRecipients(): Promise<any[]> {
-    return [
-      { email: 'cio@postbank.co.ug' },
-      { email: 'senior-manager@postbank.co.ug' },
-      { email: 'compliance@postbank.co.ug' },
-    ];
-  }
-
-  private async sendEmailNotification(emailData: any): Promise<void> {
-    // Implementation for email sending
-    this.logger.debug(`Sending email to ${emailData.recipients.length} recipients`);
-    // Integrate with your email service (SendGrid, AWS SES, etc.)
-  }
-
-  private async sendSMSNotification(smsData: any): Promise<void> {
-    // Implementation for SMS sending
-    this.logger.debug(`Sending SMS to ${smsData.recipients.length} recipients`);
-    // Integrate with your SMS service
-  }
 }

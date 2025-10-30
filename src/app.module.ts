@@ -6,7 +6,7 @@ import { HttpModule } from '@nestjs/axios';
 import { BullModule } from '@nestjs/bullmq';
 import { UsersModule } from './modules/users/users.module';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { AuthModule } from './auth/auth.module';
+import { AuthModule } from './modules/auth/auth.module';
 // Configs
 import { ConfigModule } from '@nestjs/config';
 import { ConfigService } from '@nestjs/config';
@@ -26,6 +26,7 @@ import { TransformInterceptor } from './commons/interceptors/transform.intercept
 import { AuditInterceptor } from './commons/interceptors/audit.interceptor';
 import { TokenRefreshInterceptor } from './commons/interceptors/refresh-token.interceptor';
 import { ResponseInterceptor } from './commons/interceptors/response.interceptor';
+import { AuditModule } from './modules/audit/audit.module';
 
 // notifications
 
@@ -123,6 +124,7 @@ import { ResponseInterceptor } from './commons/interceptors/response.interceptor
 
     // Scheduling for automated reports
     ScheduleModule.forRoot(),
+    AuditModule,
     UsersModule,
     SeederModule,
     WebsocketModule,

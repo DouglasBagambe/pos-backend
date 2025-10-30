@@ -22,7 +22,7 @@ import { Reflector } from '@nestjs/core';
       inject: [ConfigService],
       useFactory: (config: ConfigService) => ({
         secret: config.get<string>('JWT_SECRET'),
-        signOptions: { expiresIn: config.get<string>('JWT_EXPIRATION_TIME') ?? '1h' },
+        signOptions: { expiresIn: config.get<number>('JWT_EXPIRATION_TIME') ?? '1h' },
       }),
     }),
     AuditModule,

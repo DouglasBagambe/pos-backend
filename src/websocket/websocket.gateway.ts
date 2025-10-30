@@ -10,7 +10,7 @@ import { Server, Socket } from 'socket.io';
 import { Logger } from '@nestjs/common';
 import { OnEvent } from '@nestjs/event-emitter';
 import { Auth } from 'typeorm';
-import { AuthService } from 'src/auth/services/auth.service';
+import { AuthService } from 'src/modules/auth/services/auth.service';
 
 interface AuthenticatedSocket extends Socket {
   userId?: number;
@@ -21,7 +21,6 @@ interface AuthenticatedSocket extends Socket {
     origin: '*',
     credentials: true,
   },
-  
 })
 export class GeneralWebsocketGateway
   implements OnGatewayInit, OnGatewayConnection, OnGatewayDisconnect
@@ -69,7 +68,9 @@ export class GeneralWebsocketGateway
       timestamp: new Date().toISOString(),
     };
 
-    this.logger.debug(`Broadcasting progress for user ${event.userId}: ${event.progress}`);
+    this.logger.debug(
+      `Broadcasting progress for user ${event.userId}: ${event.progress}`,
+    );
     if (this.server) {
       this.server.to(room).emit('export_progress', payload);
     } else {
@@ -80,7 +81,10 @@ export class GeneralWebsocketGateway
   // alert notification to all clients
   @OnEvent('alert.notification')
   handleAlertNotification(event: any) {
-    this.logger.debug('Broadcasting alert notification', JSON.stringify(event, null, 2));
+    this.logger.debug(
+      'Broadcasting alert notification',
+      JSON.stringify(event, null, 2),
+    );
     if (this.server) {
       this.server.emit('broadcast', event);
     } else {

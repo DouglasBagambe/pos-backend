@@ -2,11 +2,10 @@ import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { ThrottlerModule } from '@nestjs/throttler';
 import { GeneralWebsocketGateway } from './websocket.gateway';
-import { AuthModule } from '../auth/auth.module';
+import { AuthModule } from '../modules/auth/auth.module';
 import { BullModule } from '@nestjs/bullmq';
 import { WebsocketNotificationConsumer } from './websocket.processor';
 import { WebsocketNotificationProducer } from './websocket.producer';
-
 
 @Module({
   imports: [
@@ -24,8 +23,10 @@ import { WebsocketNotificationProducer } from './websocket.producer';
     WebsocketNotificationConsumer,
     WebsocketNotificationProducer,
   ],
-  exports: [GeneralWebsocketGateway, WebsocketNotificationConsumer, WebsocketNotificationProducer],
+  exports: [
+    GeneralWebsocketGateway,
+    WebsocketNotificationConsumer,
+    WebsocketNotificationProducer,
+  ],
 })
 export class WebsocketModule {}
-
-

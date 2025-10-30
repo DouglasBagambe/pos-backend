@@ -16,7 +16,6 @@ import {
 import { Subscription } from 'src/modules/notification/entities/subscription.entity';
 import { Role } from './role.entity';
 import { Permission } from './permissions.entity';
-import { ExportAudit } from 'src/modules/export/entities/export-audit.entity';
 import { LoginAttemptEntity } from './login-attempts.entity';
 
 export enum NotificationChannelEnum {
@@ -114,8 +113,6 @@ export class User {
   @OneToMany(() => Subscription, subscription => subscription.user)
   subscriptions: Subscription[];
 
-  @OneToMany(() => ExportAudit, downloads => downloads.user)
-  downloads: ExportAudit[];
 
   @OneToMany(() => LoginAttemptEntity, attempt => attempt.user)
   loginAttempts: LoginAttemptEntity[];
