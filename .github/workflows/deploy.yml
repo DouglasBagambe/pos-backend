@@ -22,9 +22,9 @@ jobs:
       - name: Install SSH + Rsync
         run: sudo apt-get update && sudo apt-get install -y sshpass rsync
 
-      - name: Deploy Frontend & API
+      - name: Deploy API
         run: |
-          sshpass -p "${{ secrets.VM_PASSWORD }}" ssh -o StrictHostKeyChecking=no ${{ secrets.USER_NAME }}@${{ secrets.VM_HOST }} << 'EOF'
+          sshpass -p "${{ secrets.VM_PASSWORD }}" ssh -o StrictHostKeyChecking=no ${{ secrets.VM_USER }}@${{ secrets.VM_HOST }} << 'EOF'
             set -e
             echo "🚀 Deployment started..."
 
