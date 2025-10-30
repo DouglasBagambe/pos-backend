@@ -1,0 +1,4 @@
+yarnPath: .yarn
+nodeLinker: pnp
+pnpMode: strict
+enableGlobalCache: true

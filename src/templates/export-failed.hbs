@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+      <html>
+      <head>
+        <meta charset="UTF-8">
+        <title>Export Failed</title>
+        <style>
+          body { font-family: Arial, sans-serif; background-color: #f2f2f2; margin: 0; padding: 0; }
+          .container { max-width: 600px; margin: 0 auto; background-color: #ffffff; border: 1px solid #eaeaea; }
+          .header { background-color: #002855; color: #ffffff; padding: 20px; text-align: center; }
+          .header img { max-width: 150px; margin-bottom: 10px; }
+          .content { padding: 20px; }
+          .error-message { background-color: #f8d7da; border: 1px solid #f5c6cb; border-radius: 4px; padding: 15px; margin: 20px 0; color: #721c24; }
+          .btn { display: inline-block; background-color: #6c757d; color: #ffffff; padding: 10px 20px; text-decoration: none; border-radius: 4px; margin: 10px 0; }
+          .footer { background-color: #002855; color: #ffffff; text-align: center; padding: 20px; font-size: 0.9em; }
+        </style>
+      </head>
+      <body>
+        <div class="container">
+          <div class="header">
+            <img src="cid:biiteek-logo" alt="Post Bank Uganda Logo">
+            <h1>Export Failed</h1>
+          </div>
+          <div class="content">
+            <div class="error-message">
+              <strong>❌ Export Failed</strong><br>
+              Unfortunately, your ${data.exportType} export could not be completed.
+            </div>
+            <p>Dear ${data.userName},</p>
+            <p>We encountered an issue while processing your export request:</p>
+            <p><strong>Job ID:</strong> ${data.jobId}</p>
+            <p><strong>Report Type:</strong> ${data.exportType}</p>
+            <p><strong>Date Range:</strong> ${data.dateRange}</p>
+            <p><strong>Error:</strong> ${data.error}</p>
+            <p>Please try your request again, or contact our support team if the problem persists.</p>
+            <a href="${data.dashboardUrl}" class="btn">Return to Dashboard</a>
+            <p><strong>Support Information:</strong></p>
+            <ul>
+              <li>Email: ${data.supportEmail}</li>
+              <li>Phone: ${data.supportPhone}</li>
+            </ul>
+          </div>
+          <div class="footer">
+            <p>© ${data.currentYear} Post Bank Uganda. All rights reserved.</p>
+          </div>
+        </div>
+      </body>
+      </html>

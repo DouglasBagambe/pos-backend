@@ -1,0 +1,100 @@
+import { PermissionEnum } from 'src/commons/shared/enums/permissions.enum';
+import { UserRole } from 'src/commons/shared/enums/user-role.enum';
+
+export const roles = [
+  {
+    name: UserRole.SUPER_ADMIN,
+    description: 'System administrator with full access to all system functions',
+    permissions: Object.values(PermissionEnum), // all permissions
+  },
+  {
+    name: UserRole.ADMIN,
+    description: 'System administrator with limited user management capabilities',
+    permissions: [
+      PermissionEnum.USER_MANAGEMENT_READ,
+      PermissionEnum.USER_MANAGEMENT_UPDATE,
+      PermissionEnum.ROLE_MANAGEMENT_READ,
+      PermissionEnum.SYSTEM_CONFIG_READ,
+      PermissionEnum.SYSTEM_CONFIG_UPDATE,
+      PermissionEnum.AUDIT_TRAIL_READ,
+      PermissionEnum.AUDIT_TRAIL_EXPORT,
+      PermissionEnum.TRANSACTION_READ,
+      PermissionEnum.TRANSACTION_EXPORT,
+      PermissionEnum.REPORT_GENERATE,
+      PermissionEnum.REPORT_EXPORT,
+      PermissionEnum.RULE_ENGINE_READ,
+      PermissionEnum.RULE_ENGINE_UPDATE,
+      PermissionEnum.ALERT_MANAGEMENT_READ,
+      PermissionEnum.ALERT_MANAGEMENT_UPDATE,
+      PermissionEnum.DASHBOARD_VIEW,
+    ],
+  },
+  {
+    name: UserRole.FINANCE_OFFICER,
+    description: 'Finance team member responsible for commission validation',
+    permissions: [
+      PermissionEnum.TRANSACTION_READ,
+      PermissionEnum.TRANSACTION_EXPORT,
+      PermissionEnum.REPORT_GENERATE,
+      PermissionEnum.REPORT_EXPORT,
+      PermissionEnum.COMMISSION_VALIDATION_READ,
+      PermissionEnum.COMMISSION_VALIDATION_UPDATE,
+      PermissionEnum.AUDIT_TRAIL_READ,
+      PermissionEnum.DASHBOARD_VIEW,
+      PermissionEnum.ALERT_MANAGEMENT_READ,
+    ],
+  },
+  {
+    name: UserRole.FINANCE_MANAGER,
+    description: 'Risk management team member for fraud detection',
+    permissions: [
+      PermissionEnum.TRANSACTION_READ,
+      PermissionEnum.TRANSACTION_EXPORT,
+      PermissionEnum.FRAUD_DETECTION_READ,
+      PermissionEnum.FRAUD_DETECTION_UPDATE,
+      PermissionEnum.RULE_ENGINE_READ,
+      PermissionEnum.RULE_ENGINE_UPDATE,
+      PermissionEnum.ALERT_MANAGEMENT_READ,
+      PermissionEnum.ALERT_MANAGEMENT_UPDATE,
+      PermissionEnum.CASE_MANAGEMENT_READ,
+      PermissionEnum.CASE_MANAGEMENT_UPDATE,
+      PermissionEnum.REPORT_GENERATE,
+      PermissionEnum.REPORT_EXPORT,
+      PermissionEnum.AUDIT_TRAIL_READ,
+      PermissionEnum.DASHBOARD_VIEW,
+    ],
+  },
+  {
+    name: UserRole.AUDITOR,
+    description: 'Internal auditor with read-only access for compliance',
+    permissions: [
+      PermissionEnum.AUDIT_TRAIL_READ,
+      PermissionEnum.AUDIT_TRAIL_EXPORT,
+      PermissionEnum.TRANSACTION_READ,
+      PermissionEnum.TRANSACTION_EXPORT,
+      PermissionEnum.REPORT_GENERATE,
+      PermissionEnum.REPORT_EXPORT,
+      PermissionEnum.CASE_MANAGEMENT_READ,
+      PermissionEnum.DASHBOARD_VIEW,
+    ],
+  },
+  {
+    name: UserRole.FINANCE_CONTROLLER,
+    description: 'Operations team member for basic monitoring',
+    permissions: [
+      PermissionEnum.TRANSACTION_READ,
+      PermissionEnum.DASHBOARD_VIEW,
+      PermissionEnum.ALERT_MANAGEMENT_READ,
+      PermissionEnum.REPORT_GENERATE,
+    ],
+  },
+  {
+    name: UserRole.VIEWER,
+    description: 'Read-only access for stakeholders',
+    permissions: [
+      PermissionEnum.TRANSACTION_READ,
+      PermissionEnum.DASHBOARD_VIEW,
+      PermissionEnum.REPORT_GENERATE,
+    ],
+  },
+] as const;

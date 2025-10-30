@@ -1,0 +1,61 @@
+name: Build and Deploy to VM
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    types:
+      - closed
+    branches:
+      - main
+
+jobs:
+  deploy:
+    if: github.event_name == 'push' || (github.event.pull_request.merged == true)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Install SSH + Rsync
+        run: sudo apt-get update && sudo apt-get install -y sshpass rsync
+
+      - name: Deploy Frontend & API
+        run: |
+          sshpass -p "${{ secrets.VM_PASSWORD }}" ssh -o StrictHostKeyChecking=no ${{ secrets.USER_NAME }}@${{ secrets.VM_HOST }} << 'EOF'
+            set -e
+            echo "🚀 Deployment started..."
+
+            # --- Load NVM for Node 24 ---
+            export NVM_DIR="$HOME/.nvm"
+            [ -s "$NVM_DIR/nvm.sh" ] && \. "$NVM_DIR/nvm.sh"
+            nvm use 24
+
+          
+            # --- API ---
+            echo "🛠 Deploying API..."
+            cd /opt/projects/bpos/api
+
+            git pull origin main
+            yarn
+            yarn build
+
+            which pm2 || echo "⚠️ PM2 not found in environment"
+
+            echo "🔄 Restarting PM2 process inside mamba env..."
+            pm2 reload bpos --update-env 
+
+            echo "⏳ Waiting for service stabilization..."
+            sleep 5
+
+            echo "📊 PM2 Process Info:"
+            pm2 info bpos
+
+            echo "✅ API deployed successfully!"
+          EOF
+
+      - name: Notify on Failure
+        if: failure()
+        run: echo "❌ Deployment failed! Check the logs above for details."
