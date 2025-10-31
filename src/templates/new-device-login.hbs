@@ -1,0 +1,72 @@
+<h1>🔐 New Device Login Detected</h1>
+
+<p>Hi <strong>{{name}}</strong>,</p>
+
+<p>We detected a login to your SecureVault account from a new device or location.</p>
+
+<div class="info-grid">
+    <div class="info-row">
+        <span class="info-label">Date & Time:</span>
+        <span class="info-value">{{loginDate}}</span>
+    </div>
+    <div class="info-row">
+        <span class="info-label">Device:</span>
+        <span class="info-value">{{device}}</span>
+    </div>
+    <div class="info-row">
+        <span class="info-label">Browser:</span>
+        <span class="info-value">{{browser}}</span>
+    </div>
+    <div class="info-row">
+        <span class="info-label">Location:</span>
+        <span class="info-value">{{location}}</span>
+    </div>
+    <div class="info-row">
+        <span class="info-label">IP Address:</span>
+        <span class="info-value">{{ipAddress}}</span>
+    </div>
+</div>
+
+<div style="background-color: #d4edda; border-left: 4px solid #28a745; padding: 20px; margin: 24px 0; border-radius: 4px;">
+    <h4 style="color: #155724; margin: 0 0 8px 0;">✅ Was This You?</h4>
+    <p style="margin: 0; color: #155724;">If you just logged in from this device, you can safely ignore this email. Your account is secure.</p>
+</div>
+
+<div class="divider"></div>
+
+<div style="background-color: #fff3cd; border-left: 4px solid #d32f2f; padding: 20px; margin: 24px 0; border-radius: 4px;">
+    <h4 style="color: #d32f2f; margin: 0 0 8px 0;">🚨 Don't Recognize This Activity?</h4>
+    <p style="margin: 0 0 12px 0; color: #333333;">If this wasn't you, <span class="warning-text">take immediate action to secure your account:</span></p>
+    <ol style="color: #333333; margin: 0 0 0 20px;">
+        <li style="margin-bottom: 8px;"><strong>Change your password immediately</strong></li>
+        <li style="margin-bottom: 8px;"><strong>Review recent account activity</strong></li>
+        <li style="margin-bottom: 8px;"><strong>Enable two-factor authentication</strong></li>
+        <li style="margin-bottom: 8px;"><strong>Contact our security team</strong></li>
+    </ol>
+</div>
+
+<div style="text-align: center; margin: 32px 0;">
+    <a href="{{securityLink}}" class="button" style="text-decoration: none; background-color: #d32f2f; color: #ffffff;">Secure My Account</a>
+</div>
+
+<div class="divider"></div>
+
+<h3 style="color: #000000; font-size: 18px; margin-bottom: 12px;">🛡️ Security Recommendations</h3>
+<ul style="color: #333333; margin-left: 20px; margin-bottom: 20px;">
+    <li>Always log out after using shared or public devices</li>
+    <li>Use a strong, unique password for SecureVault</li>
+    <li>Enable two-factor authentication for extra protection</li>
+    <li>Keep your email account secure (it's used for password resets)</li>
+    <li>Be cautious of phishing emails pretending to be from SecureVault</li>
+</ul>
+
+<h3 style="color: #000000; font-size: 18px; margin-bottom: 12px;">📱 Manage Your Devices</h3>
+<p>You can view and manage all devices connected to your account from your security settings.</p>
+
+<a href="{{devicesLink}}" style="color: #000000; font-weight: 600; text-decoration: underline;">View Connected Devices →</a>
+
+<div class="divider"></div>
+
+<p style="margin-top: 30px;">Questions or concerns? Contact our security team at <a href="mailto:{{supportEmail}}" style="color: #000000; font-weight: 600;">{{supportEmail}}</a></p>
+
+<p style="font-size: 12px; color: #999999; margin-top: 20px;">This is an automated security notification. We send these emails to help protect your account.</p>

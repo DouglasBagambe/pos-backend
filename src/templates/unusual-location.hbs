@@ -1,0 +1,41 @@
+<h2 style="margin:0 0 12px 0;">⚠️ Unusual Login Location Detected</h2>
+
+<p style="margin:0 0 16px 0;">
+  Hi <strong>{{name}}</strong>,
+</p>
+
+<p>
+  We detected a login to your SecureVault account from a location we haven't seen before.
+</p>
+
+<div class="card">
+  <div class="card-body">
+    <div><strong>Time:</strong> {{timestamp}}</div>
+    <div><strong>Location:</strong> {{city}}, {{country}}</div>
+    <div><strong>IP Address:</strong> <span class="kbd">{{ip}}</span></div>
+  </div>
+</div>
+
+<div class="alert alert-warning">
+  <strong>Was this you?</strong>
+  <p style="margin: 8px 0;">
+    If you recognize this login, you can ignore this email. We'll remember this location for future logins.
+  </p>
+  <p style="margin: 8px 0 0 0;">
+    If you <strong>don't</strong> recognize this activity, please secure your account immediately by changing your password and reviewing your security settings.
+  </p>
+</div>
+
+<p style="margin:16px 0 12px 0;">
+  <a class="btn" href="{{securityUrl}}" target="_blank" rel="noopener">Review Security Settings</a>
+</p>
+
+<div class="divider"></div>
+
+<p class="muted" style="margin:16px 0 0 0;">
+  <strong>Security Tips:</strong><br>
+  • Enable two-factor authentication for extra protection<br>
+  • Use a strong, unique password<br>
+  • Be cautious of phishing attempts<br>
+  • Contact support immediately if you suspect unauthorized access
+</p>

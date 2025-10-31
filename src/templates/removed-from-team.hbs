@@ -1,0 +1,43 @@
+<h1>Team Access Removed</h1>
+
+<p>Hi <strong>{{name}}</strong>,</p>
+
+<p>This email is to inform you that your access to the following team has been removed:</p>
+
+<div class="info-grid">
+    <div class="info-row">
+        <span class="info-label">Team Name:</span>
+        <span class="info-value">{{teamName}}</span>
+    </div>
+    <div class="info-row">
+        <span class="info-label">Removed On:</span>
+        <span class="info-value">{{removedDate}}</span>
+    </div>
+    <div class="info-row">
+        <span class="info-label">Status:</span>
+        <span class="info-value">
+            <span class="status-badge" style="background-color: #f8d7da; color: #721c24;">Access Revoked</span>
+        </span>
+    </div>
+</div>
+
+<div class="divider"></div>
+
+<h3 style="color: #000000; font-size: 18px; margin-bottom: 12px;">What This Means</h3>
+<ul style="color: #333333; margin-left: 20px; margin-bottom: 20px;">
+    <li>You no longer have access to <strong>{{teamName}}</strong>'s shared vaults and resources</li>
+    <li>Your personal vault and data remain secure and unaffected</li>
+    <li>Any data you created will be retained by the team administrator</li>
+    <li>You can still access other teams you're a member of</li>
+</ul>
+
+<div class="highlight-box">
+    <h4 style="color: #000000; margin-bottom: 8px;">📧 Questions or Concerns?</h4>
+    <p style="margin: 0;">If you believe this was done in error or have questions about your removal, please contact:</p>
+    <ul style="margin: 8px 0 0 20px;">
+        <li>Your team administrator</li>
+        <li>Our support team at <a href="mailto:{{supportEmail}}" style="color: #000000; font-weight: 600;">{{supportEmail}}</a></li>
+    </ul>
+</div>
+
+<p style="margin-top: 30px;">Thank you for being part of SecureVault.</p>

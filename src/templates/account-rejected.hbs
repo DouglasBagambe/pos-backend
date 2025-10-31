@@ -1,0 +1,73 @@
+<h1>Account Application Update</h1>
+
+<p>Hi <strong>{{name}}</strong>,</p>
+
+<p>Thank you for your interest in SecureVault. After careful review, we regret to inform you that we are unable to approve your account application at this time.</p>
+
+<div class="info-grid">
+    <div class="info-row">
+        <span class="info-label">Application Date:</span>
+        <span class="info-value">{{applicationDate}}</span>
+    </div>
+    <div class="info-row">
+        <span class="info-label">Review Date:</span>
+        <span class="info-value">{{reviewDate}}</span>
+    </div>
+    <div class="info-row">
+        <span class="info-label">Status:</span>
+        <span class="info-value">
+            <span class="status-badge" style="background-color: #f8d7da; color: #721c24;">Not Approved</span>
+        </span>
+    </div>
+</div>
+
+{{#if rejectionReason}}
+<div class="highlight-box">
+    <h4 style="color: #000000; margin-bottom: 8px;">Reason for Decision</h4>
+    <p style="margin: 0; color: #333333;">{{rejectionReason}}</p>
+</div>
+{{/if}}
+
+<div class="divider"></div>
+
+<h3 style="color: #000000; font-size: 18px; margin-bottom: 12px;">What You Can Do</h3>
+
+{{#if canReapply}}
+<div style="background-color: #d4edda; border-left: 4px solid #28a745; padding: 20px; margin: 24px 0; border-radius: 4px;">
+    <h4 style="color: #155724; margin: 0 0 8px 0;">✨ You Can Reapply</h4>
+    <p style="margin: 0; color: #155724;">{{reapplyMessage}}</p>
+    {{#if reapplyDate}}
+    <p style="margin: 8px 0 0 0; color: #155724;"><strong>Available to reapply on:</strong> {{reapplyDate}}</p>
+    {{/if}}
+</div>
+
+<div style="text-align: center; margin: 32px 0;">
+    <a href="{{reapplyLink}}" class="button" style="text-decoration: none;">Reapply for Account</a>
+</div>
+{{else}}
+<p>Unfortunately, we are unable to accept new applications at this time. We appreciate your understanding.</p>
+{{/if}}
+
+<div class="divider"></div>
+
+<h3 style="color: #000000; font-size: 18px; margin-bottom: 12px;">💬 Have Questions?</h3>
+<p>If you would like more information about this decision or have questions about the application process, please feel free to reach out:</p>
+
+<ul style="color: #333333; margin-left: 20px; margin-bottom: 20px;">
+    <li>Email us at <a href="mailto:{{supportEmail}}" style="color: #000000; font-weight: 600;">{{supportEmail}}</a></li>
+    <li>Reference ID: <strong>{{referenceId}}</strong></li>
+</ul>
+
+<div class="highlight-box">
+    <h4 style="color: #000000; margin-bottom: 8px;">🔍 Need Similar Services?</h4>
+    <p style="margin: 0;">If you're looking for secure storage solutions, here are some alternatives you might consider:</p>
+    <ul style="margin: 8px 0 0 20px;">
+        <li>Personal cloud storage providers</li>
+        <li>Business document management systems</li>
+        <li>Encrypted file sharing services</li>
+    </ul>
+</div>
+
+<p style="margin-top: 30px;">We appreciate your interest in SecureVault and wish you the best in securing your data.</p>
+
+<p style="margin-top: 20px;">Best regards,<br><strong>The SecureVault Team</strong></p>

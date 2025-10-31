@@ -15,7 +15,18 @@ export enum AuditActionEnum {
     PASSWORD_CHANGE = 'PASSWORD_CHANGE',
     ACCOUNT_STATUS_CHANGE = 'ACCOUNT_STATUS_CHANGE',
     ROLE_ASSIGNMENT = 'ROLE_ASSIGNMENT',
-    PERMISSION_CHANGE = 'PERMISSION_CHANGE',
+    ROLE_CHANGE = 'ROLE_CHANGE',
+  PERMISSION_CHANGE = 'PERMISSION_CHANGE',
+    USER_APPROVED = 'USER_APPROVED',
+    
+  // Tenant management
+    TENANT_CREATION = 'TENANT_CREATION',
+    TENANT_DELETION = 'TENANT_DELETION',
+    TENANT_UPDATE = 'TENANT_UPDATE',
+    MEMBER_ADDED_TO_TENANT = 'MEMBER_ADDED_TO_TENANT',
+    MEMBER_REMOVED_FROM_TENANT = 'MEMBER_REMOVED_FROM_TENANT',
+  OWNERSHIP_TRANSFERRED = 'OWNERSHIP_TRANSFERRED',
+    LEFT_TENANT = 'LEFT_TENANT',
   
     // Authentication and authorization
     LOGIN = 'LOGIN',
@@ -56,3 +67,15 @@ export enum AuditActionEnum {
     PERFORMANCE_MONITORING = 'PERFORMANCE_MONITORING'
   }
   
+export enum AuditEntityType {
+  USER = "user",
+  ADMIN = "admin",
+  SYSTEM = "system",
+  PRODUCT = "product",
+  SALE = "sale",
+  STOCK = "stock",
+  SUPPLIER = "supplier",
+  CUSTOMER = "customer",
+  TRANSACTION = "transaction",
+  CONFIGURATION = "configuration",
+}

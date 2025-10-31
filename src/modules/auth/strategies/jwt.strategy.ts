@@ -1,39 +1,41 @@
-// jwt.strategy.ts
 import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { PassportStrategy } from '@nestjs/passport';
 import { ExtractJwt, Strategy } from 'passport-jwt';
-import { JwtService } from '@nestjs/jwt';
-import { UserService } from 'src/modules/users/services/users.service';
 import { ConfigService } from '@nestjs/config';
-import { FastifyRequest } from 'fastify';
+import { Request } from 'express';
+import { UserService } from 'src/modules/users/users.service';
 
 @Injectable()
 export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
   constructor(
-    private readonly userService: UserService,
-    private readonly jwtService: JwtService,
     private readonly configService: ConfigService,
+    private readonly userService: UserService,
   ) {
     super({
-      // Extract the JWT from the Authorization header
-      jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),
+      jwtFromRequest: ExtractJwt.fromExtractors([
+        // Extract from cookie first
+        (request: Request) => {
+          return request?.cookies?.access_token;
+        },
+        // Fallback to Authorization header
+        ExtractJwt.fromAuthHeaderAsBearerToken(),
+      ]),
       ignoreExpiration: false,
       secretOrKey: configService.get<string>('JWT_SECRET'),
-      passReqToCallback: true,
     });
   }
 
-  async validate(req: FastifyRequest, payload: any) {
-    
-    const user = await this.userService.findOne(payload.sub);
-    console.log('JWT Strategy validate called', { user, payload });
+  async validate(payload: any) {
+    const user = await this.userService.findById(payload.sub);
 
     if (!user) {
       throw new UnauthorizedException('User not found');
     }
 
-    // Attach the user to the request
-    req.user = user;
+    if (!user.isActive()) {
+      throw new UnauthorizedException('User account is not active');
+    }
+
     return user;
   }
 }

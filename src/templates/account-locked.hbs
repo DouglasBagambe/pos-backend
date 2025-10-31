@@ -1,0 +1,36 @@
+<h2 style="margin:0 0 12px 0;">🔒 Your Account Has Been Locked</h2>
+
+<p style="margin:0 0 16px 0;">
+  Hi <strong>{{name}}</strong>,
+</p>
+
+<p>
+  Your SecureVault account has been temporarily locked for security reasons.
+</p>
+
+<div class="alert alert-danger">
+  <strong>Reason:</strong> {{reason}}
+</div>
+
+<div class="card">
+  <div class="card-body">
+    <div><strong>Locked Until:</strong> {{unlockTime}}</div>
+    <div><strong>Status:</strong> <span class="kbd">Locked</span></div>
+  </div>
+</div>
+
+<p style="margin:24px 0 16px 0;">
+  <strong>What to do next:</strong>
+</p>
+<ul style="margin: 0; padding-left: 20px; color: #4a4a4a;">
+  <li>Wait for the lock period to expire, then try logging in again</li>
+  <li>Make sure you're using the correct password</li>
+  <li>If you've forgotten your password, use the "Forgot Password" link</li>
+  <li>Contact support if you need immediate access</li>
+</ul>
+
+<div class="divider"></div>
+
+<p class="muted" style="margin:16px 0 0 0;">
+  This is an automated security measure to protect your account from unauthorized access. If you didn't attempt to log in, please contact support immediately.
+</p>

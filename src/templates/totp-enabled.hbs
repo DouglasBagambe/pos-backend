@@ -1,0 +1,41 @@
+<h2 style="margin:0 0 12px 0;">✓ Two-Factor Authentication Enabled</h2>
+
+<p style="margin:0 0 16px 0;">
+  Hi <strong>{{name}}</strong>,
+</p>
+
+<p>
+  Great job! Two-factor authentication (2FA) has been successfully enabled on your SecureVault account.
+</p>
+
+<div class="alert alert-success">
+  <strong>Your account is now more secure!</strong>
+  <p style="margin: 8px 0 0 0;">
+    From now on, you'll need both your password and your authenticator app to log in.
+  </p>
+</div>
+
+<div class="card">
+  <div class="card-body">
+    <div><strong>Enabled At:</strong> {{enabledAt}}</div>
+    <div><strong>Method:</strong> Authenticator App (TOTP)</div>
+  </div>
+</div>
+
+<p style="margin:24px 0 16px 0;">
+  <strong>Important Information:</strong>
+</p>
+<ul style="margin: 0; padding-left: 20px; color: #4a4a4a;">
+  <li>Keep your backup codes in a safe place</li>
+  <li>Don't share your authenticator app with anyone</li>
+  <li>You can disable 2FA anytime from your security settings</li>
+  <li>Contact support if you lose access to your authenticator</li>
+</ul>
+
+<p style="margin:24px 0 12px 0;">
+  <a class="btn" href="{{securityUrl}}" target="_blank" rel="noopener">View Security Settings</a>
+</p>
+
+<p class="muted" style="margin:24px 0 0 0;">
+  If you didn't enable 2FA, please contact support immediately as this may indicate unauthorized access to your account.
+</p>

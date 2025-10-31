@@ -1,0 +1,55 @@
+<h2 style="margin:0 0 12px 0;">🎉 Your Account Has Been Approved!</h2>
+
+<p style="margin:0 0 16px 0;">
+  Hi <strong>{{name}}</strong>,
+</p>
+
+<p>
+  Great news! Your SecureVault account has been approved by <strong>{{approvedBy}}</strong>. You can now access the platform.
+</p>
+
+{{#if isExternalUser}}
+  <div class="alert alert-warning">
+    <strong>⚠️ Action Required: Set Your Password</strong>
+    <p style="margin: 8px 0 0 0;">
+      Before you can log in, you need to set your password. Click the button below to get started.
+    </p>
+  </div>
+
+  <p style="margin:0 0 12px 0;">
+    <a class="btn" href="{{passwordSetupLink}}" target="_blank" rel="noopener">Set Your Password</a>
+  </p>
+
+  <p class="muted" style="margin:0 0 16px 0;">
+    This link will expire in 24 hours. If it expires, please contact your administrator.
+  </p>
+{{else}}
+  <div class="alert alert-success">
+    <strong>✓ You're all set!</strong>
+    <p style="margin: 8px 0 0 0;">
+      You can now log in using your MTN Active Directory credentials (username and password).
+    </p>
+  </div>
+{{/if}}
+
+<div class="card">
+  <div class="card-body">
+    <div><strong>Login URL:</strong> <a href="{{loginUrl}}">{{loginUrl}}</a></div>
+    <div><strong>Your Email:</strong> {{email}}</div>
+  </div>
+</div>
+
+<div class="divider"></div>
+
+<p style="margin:16px 0;">
+  <strong>Getting Started:</strong>
+</p>
+<ul style="margin: 0; padding-left: 20px; color: #4a4a4a;">
+  <li>Set up two-factor authentication for enhanced security</li>
+  <li>Explore your team's secrets and resources</li>
+  <li>Review security best practices in our documentation</li>
+</ul>
+
+<p class="muted" style="margin:24px 0 0 0;">
+  Welcome aboard! If you need any assistance, don't hesitate to reach out.
+</p>

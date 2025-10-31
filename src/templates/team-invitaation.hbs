@@ -1,0 +1,59 @@
+<h1>🎉 You're Invited to Join a Team!</h1>
+
+<p>Hi <strong>{{name}}</strong>,</p>
+
+<p><strong>{{inviterName}}</strong> has invited you to join their team on SecureVault.</p>
+
+<div class="info-grid">
+    <div class="info-row">
+        <span class="info-label">Team Name:</span>
+        <span class="info-value"><strong>{{teamName}}</strong></span>
+    </div>
+    <div class="info-row">
+        <span class="info-label">Invited By:</span>
+        <span class="info-value">{{inviterName}}</span>
+    </div>
+    <div class="info-row">
+        <span class="info-label">Role:</span>
+        <span class="info-value">
+            <span class="status-badge" style="background-color: #d4edda; color: #155724;">{{role}}</span>
+        </span>
+    </div>
+    <div class="info-row">
+        <span class="info-label">Expires:</span>
+        <span class="info-value">{{expirationDate}}</span>
+    </div>
+</div>
+
+<div class="highlight-box">
+    <h4 style="color: #000000; margin-bottom: 8px;">✨ What You'll Get Access To</h4>
+    <p style="margin: 0;">As a <strong>{{role}}</strong>, you'll be able to:</p>
+    <ul style="margin: 8px 0 0 20px;">
+        {{#each permissions}}
+        <li>{{this}}</li>
+        {{/each}}
+    </ul>
+</div>
+
+<div style="text-align: center; margin: 32px 0;">
+    <a href="{{invitationLink}}" class="button" style="text-decoration: none;">Accept Invitation</a>
+    <p style="font-size: 14px; color: #666666; margin-top: 12px;">This invitation will expire in <strong>{{expirationDays}} days</strong></p>
+</div>
+
+<div class="divider"></div>
+
+<h3 style="color: #000000; font-size: 18px; margin-bottom: 12px;">About Team Collaboration</h3>
+<p>By joining this team, you'll be able to:</p>
+<ul style="color: #333333; margin-left: 20px; margin-bottom: 20px;">
+    <li>Access shared vaults and secure documents</li>
+    <li>Collaborate securely with team members</li>
+    <li>Maintain your personal vault separately</li>
+    <li>Benefit from enterprise-grade security</li>
+</ul>
+
+<div class="divider"></div>
+
+<h3 style="color: #000000; font-size: 18px; margin-bottom: 12px;">Not Interested?</h3>
+<p>If you don't want to join this team, you can safely ignore this email. The invitation will expire automatically.</p>
+
+<p style="margin-top: 30px;">Need help? Contact us at <a href="mailto:{{supportEmail}}" style="color: #000000; font-weight: 600;">{{supportEmail}}</a></p>

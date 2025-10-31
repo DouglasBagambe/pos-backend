@@ -1,0 +1,41 @@
+<h2 style="margin:0 0 12px 0;">Account Status Update</h2>
+
+<p style="margin:0 0 16px 0;">
+  Hi <strong>{{name}}</strong>,
+</p>
+
+<p>
+  Your SecureVault account status has been updated by <strong>{{changedBy}}</strong>.
+</p>
+
+<div class="card">
+  <div class="card-body">
+    <div><strong>Previous Status:</strong> <span class="kbd">{{oldStatus}}</span></div>
+    <div><strong>New Status:</strong> <span class="kbd">{{newStatus}}</span></div>
+    {{#if reason}}
+      <div><strong>Reason:</strong> {{reason}}</div>
+    {{/if}}
+  </div>
+</div>
+
+{{#if (eq newStatus "suspended")}}
+  <div class="alert alert-danger">
+    <strong>⚠️ Account Suspended</strong>
+    <p style="margin: 8px 0 0 0;">
+      Your account has been temporarily suspended. Please contact your administrator for more information.
+    </p>
+  </div>
+{{/if}}
+
+{{#if (eq newStatus "active")}}
+  <div class="alert alert-success">
+    <strong>✓ Account Active</strong>
+    <p style="margin: 8px 0 0 0;">
+      Your account is now active. You can log in and access all platform features.
+    </p>
+  </div>
+{{/if}}
+
+<p class="muted" style="margin:24px 0 0 0;">
+  If you have questions about this change, please contact your administrator.
+</p>

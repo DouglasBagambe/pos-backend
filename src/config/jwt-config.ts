@@ -10,5 +10,4 @@ export const jwtConfig = (configService: ConfigService): JwtModuleOptions => ({
     algorithms: ['HS256'],
   },
   global: true,
-  // Optional: You can add other options here if needed
 });

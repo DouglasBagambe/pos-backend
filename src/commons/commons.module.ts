@@ -1,18 +1,13 @@
-import { Module, Global } from '@nestjs/common';
-import { UsersModule } from 'src/modules/users/users.module';
-import { AuditModule } from 'src/modules/audit/audit.module';
-import { NotificationModule } from 'src/modules/notification/notification.module';
-import { RedisService } from './utils/redis.service';
-import { MetricsService } from './utils/metrics.service';
-import { JwtAuthGuard } from './guards/auth.guard';
+import { Module, Global } from "@nestjs/common";
+import { UsersModule } from "src/modules/users/users.module";
+import { AuditModule } from "src/modules/audit/audit.module";
+import { NotificationsModule } from "src/notifications/notifications.module";
+import { MetricsService } from "./utils/metrics.service";
 
 @Global()
 @Module({
-  imports: [UsersModule, AuditModule, NotificationModule],
-  providers: [
-    RedisService,
-    MetricsService,
-  ],
-  exports: [RedisService, MetricsService, JwtAuthGuard],
+  imports: [UsersModule, AuditModule, NotificationsModule],
+  providers: [MetricsService],
+  exports: [MetricsService],
 })
 export class CommonsModule {}

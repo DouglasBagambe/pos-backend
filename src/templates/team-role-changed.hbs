@@ -1,0 +1,64 @@
+<h1>Your Team Role Has Been Updated</h1>
+
+<p>Hi <strong>{{name}}</strong>,</p>
+
+<p>Your role in <strong>{{teamName}}</strong> has been updated by a team administrator.</p>
+
+<div class="info-grid">
+    <div class="info-row">
+        <span class="info-label">Team Name:</span>
+        <span class="info-value">{{teamName}}</span>
+    </div>
+    <div class="info-row">
+        <span class="info-label">Previous Role:</span>
+        <span class="info-value">
+            <span style="text-decoration: line-through; color: #999999;">{{oldRole}}</span>
+        </span>
+    </div>
+    <div class="info-row">
+        <span class="info-label">New Role:</span>
+        <span class="info-value">
+            <span class="status-badge status-approved">{{newRole}}</span>
+        </span>
+    </div>
+    <div class="info-row">
+        <span class="info-label">Changed By:</span>
+        <span class="info-value">{{changedBy}}</span>
+    </div>
+    <div class="info-row">
+        <span class="info-label">Effective Date:</span>
+        <span class="info-value">{{changeDate}}</span>
+    </div>
+</div>
+
+<div class="divider"></div>
+
+<h3 style="color: #000000; font-size: 18px; margin-bottom: 12px;">🔑 Your New Permissions</h3>
+<p>As a <strong>{{newRole}}</strong>, you now have the following access:</p>
+
+<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 20px 0;">
+    {{#each newPermissions}}
+    <div style="display: flex; align-items: center; padding: 12px; background-color: #f9f9f9; border-radius: 6px; border-left: 3px solid #ffcb05;">
+        <span style="color: #28a745; font-size: 20px; margin-right: 10px;">✓</span>
+        <span style="color: #333333; font-size: 14px;">{{this}}</span>
+    </div>
+    {{/each}}
+</div>
+
+{{#if removedPermissions}}
+<h3 style="color: #000000; font-size: 18px; margin-bottom: 12px;">🚫 Permissions Removed</h3>
+<ul style="color: #666666; margin-left: 20px; margin-bottom: 20px;">
+    {{#each removedPermissions}}
+    <li style="text-decoration: line-through;">{{this}}</li>
+    {{/each}}
+</ul>
+{{/if}}
+
+<div class="highlight-box">
+    <h4 style="color: #000000; margin-bottom: 8px;">💡 What This Means</h4>
+    <p style="margin: 0;">Your access to team resources has been adjusted according to your new role. {{#if isPromotion}}Congratulations on your increased responsibilities!{{else}}These changes take effect immediately.{{/if}}</p>
+</div>
+
+<a href="{{dashboardLink}}" class="button" style="text-decoration: none;">View Team Dashboard</a>
+
+<p style="margin-top: 30px;">Questions about your new role? Contact <a href="mailto:{{supportEmail}}" style="color: #000000; font-weight: 600;">{{supportEmail}}</a></p>

@@ -1,94 +1,72 @@
-// src/websocket/websocket.gateway.ts
 import {
   WebSocketGateway,
   WebSocketServer,
-  OnGatewayInit,
-  OnGatewayConnection,
-  OnGatewayDisconnect,
+  SubscribeMessage,
+  MessageBody,
+  ConnectedSocket,
 } from '@nestjs/websockets';
 import { Server, Socket } from 'socket.io';
 import { Logger } from '@nestjs/common';
-import { OnEvent } from '@nestjs/event-emitter';
-import { Auth } from 'typeorm';
-import { AuthService } from 'src/modules/auth/services/auth.service';
-
-interface AuthenticatedSocket extends Socket {
-  userId?: number;
-}
 
 @WebSocketGateway({
   cors: {
-    origin: '*',
+    origin: ['http://localhost:5173', 'https://genomeclarity.web.app'],
+    methods: ['GET', 'POST'],
+    allowedHeaders: ['Content-Type', 'Authorization'],
     credentials: true,
   },
 })
-export class GeneralWebsocketGateway
-  implements OnGatewayInit, OnGatewayConnection, OnGatewayDisconnect
-{
+export class GeneralWebsocketGateway {
   @WebSocketServer() server: Server;
-  private logger = new Logger(GeneralWebsocketGateway.name);
-  private userSockets = new Map<number, Set<string>>();
 
-  afterInit(): void {
-    this.logger.log('WebSocket initialized');
+  private logger: Logger = new Logger('WebsocketGateway');
+
+  afterInit() {
+    this.logger.log('WebSocket server initialized');
   }
 
-  async handleConnection(client: AuthenticatedSocket) {
-    const userId = parseInt(client.handshake.query.userId as string, 10);
-    client.userId = userId;
+  handleConnection(client: Socket) {
+    const user = (client.handshake.query.user as string) || '';
+    if (user) client.join(user);
+  }
 
-    client.join(`user_${userId}`);
-    this.logger.log(`User ${userId} connected: ${client.id}`);
+  handleDisconnect(client: Socket) {
+    this.logger.log(`Client disconnected: ${client.id}`);
+  }
 
-    if (!this.userSockets.has(userId)) {
-      this.userSockets.set(userId, new Set());
+  sendEvent(data: any) {
+    this.server.emit('message', data);
+    this.logger.log('Event sent to all clients:');
+  }
+
+  @SubscribeMessage('message')
+  handleMessage(
+    @MessageBody() data: string,
+    @ConnectedSocket() client: Socket,
+  ): string {
+    try {
+      this.logger.log(`Message received from ${client.id}: ${data}`);
+      return 'Message received';
+    } catch (error) {
+      this.logger.error(
+        `Error processing message from ${client.id}: ${error.message}`,
+      );
+      client.emit('error', { message: 'Failed to process message' });
+      return 'Error processing message';
     }
-    this.userSockets.get(userId).add(client.id);
   }
 
-  async handleDisconnect(client: AuthenticatedSocket) {
-    const userId = client.userId;
-    if (!userId) return;
-
-    this.logger.log(`User ${userId} disconnected: ${client.id}`);
-    const sockets = this.userSockets.get(userId);
-    sockets?.delete(client.id);
-    if (sockets?.size === 0) {
-      this.userSockets.delete(userId);
-    }
-  }
-
-  // Event listener via EventEmitter2
-  @OnEvent('export.progress')
-  handleExportProgress(event: any) {
-    const room = `user_${event.userId}`;
-    const payload = {
-      jobId: event.jobId,
-      progress: event.progress,
-      timestamp: new Date().toISOString(),
-    };
-
-    this.logger.debug(
-      `Broadcasting progress for user ${event.userId}: ${event.progress}`,
-    );
-    if (this.server) {
-      this.server.to(room).emit('export_progress', payload);
+  sendMessageToClient(clientId: string, message: string) {
+    const client = this.server.sockets.sockets.get(clientId);
+    if (client) {
+      client.emit('messageToClient', message);
+      this.logger.log(`Message sent to client ${clientId}: ${message}`);
     } else {
-      this.logger.error('WebSocket server not ready');
+      this.logger.warn(`Client with ID ${clientId} not found`);
     }
   }
 
-  // alert notification to all clients
-  @OnEvent('alert.notification')
-  handleAlertNotification(event: any) {
-    this.logger.debug(
-      'Broadcasting alert notification',
-      JSON.stringify(event, null, 2),
-    );
-    if (this.server) {
-      this.server.emit('broadcast', event);
-    } else {
-      this.logger.error('WebSocket server not ready');
-    }
+  emitToUser(user: string, event: string, payload: any) {
+    this.server.to(user).emit(event, payload);
   }
 }
