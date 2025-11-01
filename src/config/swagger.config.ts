@@ -3,9 +3,9 @@ import { DocumentBuilder, SwaggerModule } from "@nestjs/swagger";
 
 export function setupSwagger(app: INestApplication) {
   const config = new DocumentBuilder()
-    .setTitle('Enterprise Secrets Management Platform')
+    .setTitle('BPOS API')
     .setDescription(
-      'Zero-knowledge secrets management API with approval workflows',
+      'BPOS API with approval workflows',
     )
     .setVersion('1.0')
     .addBearerAuth(
@@ -27,9 +27,10 @@ export function setupSwagger(app: INestApplication) {
       'AppRole',
     )
     .addServer(process.env.API_URL || 'https://localhost:8086', 'Local server')
+    .addServer('https://127.0.0.1:8086', 'Local server')
     .build();
   const document = SwaggerModule.createDocument(app, config);
-  SwaggerModule.setup("/api/docs", app, document, {
+  SwaggerModule.setup("", app, document, {
     swaggerOptions: {
       persistAuthorization: true,
     },

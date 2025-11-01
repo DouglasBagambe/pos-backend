@@ -26,6 +26,7 @@ async function bootstrap() {
       logger: false,
       https: httpsOptions,
       trustProxy: true,
+      
     });
 
     const app = await NestFactory.create<NestFastifyApplication>(

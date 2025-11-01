@@ -15,11 +15,11 @@ import { OtpMethod } from 'src/commons/shared/enums/user.enums';
  * Basic login DTO using email + password.
  */
 export class LoginDto {
-  @ApiProperty({ example: 'user@example.com' })
+  @ApiProperty({ example: "baliksjosay@gmail.com" })
   @IsEmail()
   email: string;
 
-  @ApiProperty({ example: 'StrongP@ssw0rd' })
+  @ApiProperty({ example: "password123" })
   @IsString()
   @MinLength(8)
   password: string;
@@ -29,12 +29,15 @@ export class LoginDto {
  * Alternative login supporting username or email.
  */
 export class UnifiedLoginDto {
-  @ApiPropertyOptional({ example: 'johndoe', description: 'Username or email' })
+  @ApiPropertyOptional({
+    example: "baliks.admin",
+    description: "Username or email",
+  })
   @IsString()
   @MinLength(3)
   username?: string;
 
-  @ApiProperty({ example: 'StrongP@ssw0rd' })
+  @ApiProperty({ example: "password123" })
   @IsString()
   @MinLength(8)
   password: string;
