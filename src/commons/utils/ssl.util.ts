@@ -1,7 +1,7 @@
 import { execSync } from 'child_process';
 import * as fs from 'fs';
-import * as os from 'os';
 import * as path from 'path';
+import { ConfigService } from '@nestjs/config';
 
 export interface HttpsOptions {
   key?: Buffer;
@@ -13,8 +13,13 @@ export interface HttpsOptions {
  * If missing, generates them using OpenSSL and returns the key/cert buffers.
  */
 export async function ensureLocalhostSSL(): Promise<HttpsOptions> {
-  const HOME = os.homedir();
-  const SSL_DIR = path.join(HOME, '.localhost-ssl');
+  const configService = new ConfigService();
+  const sslPath = configService.get<string>('LOCALHOST_SSL_PATH', '');
+  if (!sslPath) {
+    console.error('❌ LOCALHOST_SSL_PATH is not set in environment variables.');
+    process.exit(1);
+  }
+  const SSL_DIR = path.join(sslPath, '.localhost-ssl');
   const KEY_PATH = path.join(SSL_DIR, 'localhost.key');
   const CERT_PATH = path.join(SSL_DIR, 'localhost.crt');
 
