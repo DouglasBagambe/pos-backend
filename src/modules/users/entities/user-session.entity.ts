@@ -7,9 +7,10 @@ import {
   JoinColumn,
 } from 'typeorm';
 import { User } from './user.entity';
+import { BaseEntity, IdType } from 'src/commons/shared/entities/base.entity';
 
 @Entity('user_sessions')
-export class UserSession {
+export class UserSession extends BaseEntity<IdType.UUID> {
   @PrimaryGeneratedColumn('uuid')
   id: string;
 

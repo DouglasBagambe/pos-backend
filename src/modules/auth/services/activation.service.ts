@@ -6,14 +6,14 @@ import {
 } from '@nestjs/common';
 import * as crypto from 'crypto';
 import * as bcrypt from 'bcryptjs';
-import { User } from 'src/database/entities/user.entity';
-import { UserService } from '../users/users.service';
-import { EmailService } from '../notifications/email.service';
-import { SmsService } from '../notifications/sms.service';
-import { AuditService } from '../audit/audit.service';
-import { OtpMethod, UserStatus } from 'src/common/constants/users.enum';
+import { User } from 'src/modules/users/entities/user.entity';
+import { AuditService } from '../../audit/audit.service';
+import { OtpMethod, UserStatus } from 'src/commons/shared/enums/user.enums';
 import { OtpService } from './otp.service';
-import { AuditActionEnum } from 'src/common/constants/audit.enum';
+import { AuditActionEnum } from 'src/commons/shared/enums/audit.enums';
+import { UserService } from '../../users/services/users.service';
+import { EmailService } from 'src/notifications/email.service';
+import { SmsService } from 'src/notifications/sms.service';
 
 @Injectable()
 export class ActivationService {
@@ -325,4 +325,3 @@ export class ActivationService {
     }
   }
 }
-

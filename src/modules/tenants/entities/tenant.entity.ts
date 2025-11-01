@@ -1,46 +1,110 @@
-import { User } from "src/modules/users/entities/user.entity";
 import {
   Entity,
-  PrimaryColumn,
   Column,
-  CreateDateColumn,
-  UpdateDateColumn,
-  ManyToOne,
-  JoinColumn,
   OneToMany,
-} from "typeorm";
-import { TenantMember } from "./tenant-member.entity";
+  Index,
+  PrimaryGeneratedColumn,
+} from 'typeorm';
+import { Membership } from './membership.entity';
+import { BaseEntity, IdType } from 'src/commons/shared/entities/base.entity';
+import {
+  TenantStatus,
+  TenantType,
+} from 'src/commons/shared/enums/tenants.enums';
 
-@Entity("tenants")
-export class Tenant {
-  @PrimaryColumn({ length: 64 })
-  id: string; // Slug: 'tenant-platform'
+@Entity('tenants')
+@Index(['status'])
+@Index(['type'])
+export class Tenant extends BaseEntity<IdType.UUID> {
+  @PrimaryGeneratedColumn('uuid')
+  id: string;
 
   @Column({ length: 255 })
   name: string;
 
-  @Column({ type: "text", nullable: true })
+  // registered name
+  @Column({ name: 'registered_name', length: 255, nullable: true })
+  registeredName?: string;
+
+  @Column({ type: 'text', nullable: true })
   description?: string;
 
-  @Column({ name: "created_by", type: "uuid", nullable: true })
-  createdBy?: string;
+  @Column({
+    type: 'enum',
+    enum: TenantType,
+    default: TenantType.BUSINESS,
+  })
+  type: TenantType;
 
-  @ManyToOne(() => User)
-  @JoinColumn({ name: "created_by" })
-  creator?: User;
+  @Column({
+    type: 'enum',
+    enum: TenantStatus,
+    default: TenantStatus.PENDING,
+  })
+  status: TenantStatus;
 
-  @CreateDateColumn({ name: "created_at", type: "timestamptz" })
-  createdAt: Date;
+  @Column({ name: 'max_users', type: 'int', default: 10 })
+  maxUsers: number;
 
-  @UpdateDateColumn({ name: "updated_at", type: "timestamptz" })
-  updatedAt: Date;
+  @Column({ name: 'current_users', type: 'int', default: 0 })
+  currentUsers: number;
 
-  @Column({ type: "text", array: true, default: () => "ARRAY[]::TEXT[]" })
+  @Column({ name: 'domain', length: 255, nullable: true, unique: true })
+  domain?: string;
+
+  // Additional fields related to the business, we can use this later for billing or categorization purposes and receipts
+  @Column({ name: 'industry', length: 100, nullable: true })
+  industry?: string;
+
+  @Column({ name: 'website', length: 255, nullable: true })
+  website?: string;
+
+  @Column({ name: 'address', type: 'text', nullable: true })
+  address?: string;
+
+  @Column({ name: 'tin', length: 100, nullable: true })
+  tin?: string;
+
+  // vat registration number
+  @Column({ name: 'vrn', length: 100, nullable: true })
+  vrn?: string;
+
+  @Column({ name: 'is_verified', default: false })
+  isVerified: boolean;
+
+  @Column({ name: 'suspended_at', type: 'timestamptz', nullable: true })
+  suspendedAt?: Date;
+
+  @Column({ name: 'suspended_by', type: 'uuid', nullable: true })
+  suspendedBy?: string;
+
+  @Column({ name: 'suspension_reason', type: 'text', nullable: true })
+  suspensionReason?: string;
+
+  @Column({ type: 'text', array: true, default: () => 'ARRAY[]::TEXT[]' })
   tags: string[];
 
-  @Column({ type: "jsonb", default: {} })
+  @Column({ type: 'jsonb', default: {} })
+  settings: {
+    allowSelfRegistration?: boolean;
+    requireApproval?: boolean;
+    defaultRole?: string;
+    features?: string[];
+    branding?: {
+      logo?: string;
+      primaryColor?: string;
+      secondaryColor?: string;
+    };
+  };
+
+  @Column({ type: 'jsonb', default: {} })
   metadata: Record<string, any>;
 
-  @OneToMany(() => TenantMember, (tm) => tm.tenant)
-  members: TenantMember[];
+  @OneToMany(() => Membership, (tm) => tm.tenant, { cascade: true })
+  members: Membership[];
+
+  // Helper methods
+  isActive(): boolean {
+    return this.status === TenantStatus.ACTIVE;
+  }
 }

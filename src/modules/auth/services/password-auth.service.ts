@@ -9,12 +9,12 @@ import { OtpService } from './otp.service';
 import { TotpService } from './totp.service';
 import { LocationService } from './location.service';
 import * as bcrypt from 'bcryptjs';
-import { UserService } from '../users/users.service';
-import { AuditService } from '../audit/audit.service';
+import { AuditService } from 'src/modules/audit/audit.service';
 import { LoginAttemptService } from './login-attempt.service';
-import { User } from 'src/database/entities/user.entity';
-import { AuditActionEnum } from 'src/common/constants/audit.enum';
-import { OtpMethod } from 'src/common/constants/users.enum';
+import { User } from 'src/modules/users/entities/user.entity';
+import { OtpMethod } from 'src/commons/shared/enums/user.enums';
+import { UserService } from 'src/modules/users/services/users.service';
+import { AuditActionEnum } from 'src/commons/shared/enums/audit.enums';
 
 @Injectable()
 export class PasswordAuthService {
@@ -102,8 +102,14 @@ export class PasswordAuthService {
     if (requiresOtp || requiresTotp) {
       // Send OTP if enabled
       if (requiresOtp) {
-        if (user.otpMethod === OtpMethod.EMAIL || user.otpMethod === OtpMethod.SMS) {
-          await this.otpService.generateAndSendOtp(user.id, user.otpMethod as OtpMethod);
+        if (
+          user.otpMethod === OtpMethod.EMAIL ||
+          user.otpMethod === OtpMethod.SMS
+        ) {
+          await this.otpService.generateAndSendOtp(
+            user.id,
+            user.otpMethod as OtpMethod,
+          );
         } else {
           await this.otpService.generateAndSendOtp(user.id, OtpMethod.EMAIL);
         }

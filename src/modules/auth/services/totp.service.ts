@@ -1,8 +1,8 @@
 import { Injectable, BadRequestException, Logger } from '@nestjs/common';
 import * as speakeasy from 'speakeasy';
 import * as QRCode from 'qrcode';
-import { User } from 'src/database/entities/user.entity';
-import { UserService } from '../users/users.service';
+import { User } from 'src/modules/users/entities/user.entity';
+import { UserService } from 'src/modules/users/services/users.service';
 
 @Injectable()
 export class TotpService {

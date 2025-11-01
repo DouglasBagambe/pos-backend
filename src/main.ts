@@ -37,7 +37,7 @@ async function bootstrap() {
     const config = app.get(ConfigService);
 
     // CORS
-    const corsOrigins = config.get<string>("CORS_ORIGINS", "");
+    const corsOrigins = config.get<string>('ALLOWED_ORIGINS', '');
     if (!corsOrigins) {
       throw new Error("CORS_ORIGIN must be set in environment variables");
     }

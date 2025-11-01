@@ -56,6 +56,20 @@ export class NumberFormatter {
     if (sanitizedPhoneNumber.startsWith('256') && sanitizedPhoneNumber.length === 12) {
       return sanitizedPhoneNumber;
     }
+    // if number is in international format but has leading zero after country code remove it
+    if (sanitizedPhoneNumber.startsWith('2560') && sanitizedPhoneNumber.length === 13) {
+      return sanitizedPhoneNumber.substring(1); // Remove the leading zero
+    }
+
+    // if is a valid international format return as is
+    if (sanitizedPhoneNumber.length === 12 && sanitizedPhoneNumber.startsWith('256')) {
+      return sanitizedPhoneNumber;
+    }
+
+    // return numbers from other countries as is if valid
+    if (sanitizedPhoneNumber.length > 12) {
+      return sanitizedPhoneNumber;
+    }
 
     if (sanitizedPhoneNumber.startsWith('0')) {
       if (sanitizedPhoneNumber.length === 13) {

@@ -8,29 +8,29 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { AuthController } from './auth.controller';
 
 // Services
-import { PasswordAuthService } from './password-auth.service';
-import { MtnAdService } from './mtn-ad.service';
-import { SSOService } from './sso.service';
-import { OtpService } from './otp.service';
-import { TotpService } from './totp.service';
-import { LocationService } from './location.service';
-import { ActivationService } from './activation.service';
-import { PasswordResetService } from './password-reset.service';
+import { PasswordAuthService } from './services/password-auth.service';
+import { LocalActiveDirectoryService } from './services/active-directory.service';
+import { SSOService } from './services/sso.service';
+import { OtpService } from './services/otp.service';
+import { TotpService } from './services/totp.service';
+import { LocationService } from './services/location.service';
+import { ActivationService } from './services/activation.service';
+import { PasswordResetService } from './services/password-reset.service';
 
 // Strategies
 import { JwtStrategy } from './strategies/jwt.strategy';
-import { AppRoleStrategy } from './strategies/approle.strategy';
+import { ApiRoleStrategy } from './strategies/api-role.strategy';
 
 // Other modules
 import { UsersModule } from '../users/users.module';
-import { NotificationsModule } from '../notifications/notifications.module';
 import { AuditModule } from '../audit/audit.module';
-import { TenantsModule } from '../tenants/tenants.module';
-import { UserSession } from 'src/database/entities/user-session.entity';
-import { LoginAttempt } from 'src/database/entities/login-attempt.entity';
-import { LoginAttemptService } from './login-attempt.service';
-import { AppRoleModule } from '../approle/approle.module';
-import { User } from 'src/database/entities/user.entity';
+import { LoginAttemptService } from './services/login-attempt.service';
+import { User } from 'src/modules/users/entities/user.entity';
+import { UserSession } from 'src/modules/users/entities/user-session.entity';
+import { LoginAttempt } from 'src/modules/users/entities/login-attempt.entity';
+import { NotificationsModule } from 'src/notifications/notifications.module';
+import { TenantsModule } from 'src/modules/tenants/tenant.module';
+import { RedisModule } from 'src/redis/redis.module';
 
 @Module({
   imports: [
@@ -46,7 +46,6 @@ import { User } from 'src/database/entities/user.entity';
       }),
       inject: [ConfigService],
     }),
-    AppRoleModule,
     NotificationsModule,
     AuditModule,
     TenantsModule,
@@ -55,9 +54,8 @@ import { User } from 'src/database/entities/user.entity';
   providers: [
     // Authentication Services
     PasswordAuthService,
-    MtnAdService,
+    LocalActiveDirectoryService,
     SSOService,
-
     // 2FA Services
     OtpService,
     TotpService,
@@ -72,11 +70,11 @@ import { User } from 'src/database/entities/user.entity';
 
     // Strategies
     JwtStrategy,
-    AppRoleStrategy,
+    ApiRoleStrategy,
   ],
   exports: [
     PasswordAuthService,
-    MtnAdService,
+    LocalActiveDirectoryService,
     SSOService,
     OtpService,
     TotpService,

@@ -1,51 +1,50 @@
-import { UserService } from "src/modules/users/services/users.service";
-import { permissions } from "./permissions";
-import { roles } from "./roles";
-import { users } from "./users";
-import { RolesService } from "src/modules/users/services/role.service";
-import { PermissionsService } from "src/modules/users/services/permission.service";
-import { Injectable, Logger } from "@nestjs/common";
+import { UserService } from 'src/modules/users/services/users.service';
+import { roles, permissions } from './roles';
+import { users } from './users';
+import { MembershipRoleService } from 'src/modules/tenants/services/membership-roles.service';
+import { MembershipPermissionService } from 'src/modules/tenants/services/membership-permission.service';
+import { Injectable, Logger } from '@nestjs/common';
 
+/**
+ * 🌱 Master Seeder
+ */
 @Injectable()
-export class SeedService {
-  private readonly logger = new Logger(SeedService.name)
+export class SeederService {
+  private readonly logger = new Logger(SeederService.name);
 
   constructor(
-    private readonly rolesService: RolesService,
-    private readonly permissionsService: PermissionsService,
-    private readonly userService: UserService,
+    private readonly permissionsService: MembershipPermissionService,
+    private readonly rolesService: MembershipRoleService,
+    private readonly usersService: UserService,
   ) {}
 
-  async seedPermissions() {
-    this.logger.log('seeding permissions')
-    for (const permission of permissions) {
-      await this.permissionsService.createIfNotExists(permission);
-    }
-    
-  }
+  async run() {
+    this.logger.log('🌱 Starting initial seeding...');
 
-  async seedRoles() {
-    this.logger.log('seeding roles')
+    /** 1️⃣ Seed permissions */
+    this.logger.log('🔄 Seeding permissions...');
+    await this.permissionsService.create(permissions);
+    this.logger.log('✅ Permissions seeded successfully.');
 
-    for (const role of roles) {
-      await this.rolesService.createIfNotExists({
-        ...role,
-        permissions: [...role.permissions],
-      });
-  }
-}
+    /** 2️⃣ Seed roles */
+    this.logger.log('🔄 Seeding roles...');
+    await this.rolesService.create(roles);
+    this.logger.log('✅ Roles seeded successfully.');
 
-  async seedUsers() {
-    this.logger.log('seeding users')
+    /** 3️⃣ Seed super admin user */
+    this.logger.log('🔄 Seeding users...');
 
     for (const user of users) {
-        await this.userService.create(user)
-    }
-  }
+      const existing = await this.usersService.findByEmail(user.email);
+      if (existing) {
+        this.logger.warn(`User ${user.email} already exists, skipping.`);
+        continue;
+      }
 
-  async seedAll() {
-    // await this.seedPermissions();
-    // await this.seedRoles();
-    await this.seedUsers();
+      await this.usersService.create(user);
+      this.logger.log(`✅ Users seeded successfully.`);
+    }
+
+    this.logger.log('✅ Initial seeding completed successfully!');
   }
 }

@@ -8,10 +8,10 @@ import { HttpService } from '@nestjs/axios';
 import { firstValueFrom } from 'rxjs';
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
 import { Cache } from 'cache-manager';
-import { EmailService } from '../notifications/email.service';
-import { SmsService } from '../notifications/sms.service';
-import { User } from 'src/database/entities/user.entity';
-import { UserService } from '../users/users.service';
+import { User } from 'src/modules/users/entities/user.entity';
+import { EmailService } from 'src/notifications/email.service';
+import { UserService } from 'src/modules/users/services/users.service';
+import { SmsService } from 'src/notifications/sms.service';
 
 interface LocationData {
   ip: string;

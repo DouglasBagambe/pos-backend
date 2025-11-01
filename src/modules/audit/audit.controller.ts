@@ -16,10 +16,11 @@ import {
 } from '@nestjs/swagger';
 import { Response } from 'express';
 import { AuditService } from './audit.service';
-import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
-import { RolesGuard } from '../../common/guards/roles.guard';
-import { Roles } from '../../common/decorators/roles.decorator';
-import { UserRole } from 'src/common/constants/users.enum';
+
+import { UserRole } from 'src/commons/shared/enums/user.enums';
+import { JwtAuthGuard } from 'src/commons/guards/jwt-auth.guard';
+import { RolesGuard } from 'src/commons/guards/roles.guard';
+import { Roles } from 'src/commons/decorators/roles.decorator';
 
 @ApiTags('Audit')
 @Controller('audit')
@@ -29,7 +30,7 @@ export class AuditController {
   constructor(private readonly auditService: AuditService) {}
 
   @Get('logs')
-  @Roles(UserRole.ADMIN, UserRole.AUDITOR, UserRole.SUPER_ADMIN)
+  @Roles(UserRole.SUPER_ADMIN, UserRole.ADMIN)
   @ApiOperation({ summary: 'Query audit logs' })
   @ApiQuery({ name: 'tenantId', required: false })
   @ApiQuery({ name: 'userId', required: false })
@@ -61,7 +62,7 @@ export class AuditController {
   }
 
   @Post('logs/export')
-  @Roles(UserRole.ADMIN, UserRole.AUDITOR, UserRole.SUPER_ADMIN)
+  @Roles(UserRole.SUPER_ADMIN, UserRole.ADMIN)
   @ApiOperation({ summary: 'Export audit logs' })
   async exportLogs(@Body() filters: any, @Res() res: Response) {
     const buffer = await this.auditService.export(filters);
@@ -74,7 +75,7 @@ export class AuditController {
   }
 
   @Post('logs/verify')
-  @Roles(UserRole.AUDITOR, UserRole.SUPER_ADMIN)
+  @Roles(UserRole.SUPER_ADMIN, UserRole.ADMIN)
   @ApiOperation({ summary: 'Verify audit log chain integrity' })
   async verifyChain(
     @Body() body: { from_sequence: number; to_sequence: number },

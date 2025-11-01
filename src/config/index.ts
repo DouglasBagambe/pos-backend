@@ -18,6 +18,7 @@ const config = new ConfigService();
 
 export const appConfig = registerAs("app", () => ({
   name: config.get<string>("APP_NAME", "BPOS Reports"),
+  origins: (config.get<string>("ALLOWED_ORIGINS", "") ?? "").split(","),
   env: config.get<string>("NODE_ENV", "development"),
   debug: toBool(config.get<string>("DEBUG", "false")),
   port: toNumber(config.get<string>("PORT"), 8086),

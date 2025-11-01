@@ -3,15 +3,15 @@ import {
   UnauthorizedException,
   BadRequestException,
   Logger,
-} from "@nestjs/common";
-import { InjectRepository } from "@nestjs/typeorm";
-import { FindOperator, Repository } from "typeorm";
-import { JwtService } from "@nestjs/jwt";
-import { User } from "../../database/entities/user.entity";
-import { UserSession } from "../../database/entities/user-session.entity";
-import * as speakeasy from "speakeasy";
-import { v4 as uuidv4 } from "uuid";
-import { UserStatus } from "src/common/constants/users.enum";
+} from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { FindOperator, Repository } from 'typeorm';
+import { JwtService } from '@nestjs/jwt';
+import * as speakeasy from 'speakeasy';
+import { v4 as uuidv4 } from 'uuid';
+import { UserStatus } from 'src/commons/shared/enums/user.enums';
+import { User } from 'src/modules/users/entities/user.entity';
+import { UserSession } from 'src/modules/users/entities/user-session.entity';
 
 export interface JwtPayload {
   jti?: string | FindOperator<string>;
@@ -19,7 +19,7 @@ export interface JwtPayload {
   email: string;
   roles: string[];
   sessionId: string;
-  type: "access" | "refresh";
+  type: 'access' | 'refresh';
 }
 
 export interface TokenPair {
@@ -56,12 +56,12 @@ export class AuthService {
         `User with email ${email} not found for provider ${provider}`,
       );
       throw new UnauthorizedException(
-        "User not found - auto-provisioning disabled",
+        'User not found - auto-provisioning disabled',
       );
     }
 
     if (user.status !== UserStatus.ACTIVE) {
-      throw new UnauthorizedException("User account is not active");
+      throw new UnauthorizedException('User account is not active');
     }
 
     return user;
@@ -84,7 +84,7 @@ export class AuthService {
       email: user.email,
       roles,
       sessionId,
-      type: "access",
+      type: 'access',
     };
 
     const refreshPayload: JwtPayload = {
@@ -92,17 +92,17 @@ export class AuthService {
       email: user.email,
       roles,
       sessionId,
-      type: "refresh",
+      type: 'refresh',
     };
 
     const accessToken = this.jwtService.sign(accessPayload, {
       jwtid: accessTokenJti,
-      expiresIn: "15m",
+      expiresIn: '15m',
     });
 
     const refreshToken = this.jwtService.sign(refreshPayload, {
       jwtid: refreshTokenJti,
-      expiresIn: "7d",
+      expiresIn: '7d',
     });
 
     const accessTokenExpires = new Date(Date.now() + 15 * 60 * 1000);
@@ -141,8 +141,8 @@ export class AuthService {
     try {
       const payload = this.jwtService.verify<JwtPayload>(refreshToken);
 
-      if (payload.type !== "refresh") {
-        throw new UnauthorizedException("Invalid token type");
+      if (payload.type !== 'refresh') {
+        throw new UnauthorizedException('Invalid token type');
       }
 
       // Check if session exists and is not revoked
@@ -151,7 +151,7 @@ export class AuthService {
       });
 
       if (!session || session.expiresAt < new Date()) {
-        throw new UnauthorizedException("Session expired or revoked");
+        throw new UnauthorizedException('Session expired or revoked');
       }
 
       const user = await this.userRepository.findOne({
@@ -159,7 +159,7 @@ export class AuthService {
       });
 
       if (!user || user.status !== UserStatus.ACTIVE) {
-        throw new UnauthorizedException("User not found or inactive");
+        throw new UnauthorizedException('User not found or inactive');
       }
 
       // Revoke old tokens
@@ -168,7 +168,7 @@ export class AuthService {
       // Create new token pair
       return this.createTokens(user, ipAddress);
     } catch (error) {
-      throw new UnauthorizedException("Invalid refresh token");
+      throw new UnauthorizedException('Invalid refresh token');
     }
   }
 
@@ -188,17 +188,17 @@ export class AuthService {
   async verifyMfaToken(userId: string, token: string): Promise<boolean> {
     const user = await this.userRepository.findOne({
       where: { id: userId },
-      select: ["id", "mfaSecret", "mfaEnabled"],
+      select: ['id', 'mfaSecret', 'mfaEnabled'],
     });
 
     if (!user || !user.mfaEnabled || !user.mfaSecret) {
-      throw new BadRequestException("MFA not enabled");
+      throw new BadRequestException('MFA not enabled');
     }
 
-    const secret = user.mfaSecret.toString("utf8");
+    const secret = user.mfaSecret.toString('utf8');
     const verified = speakeasy.totp.verify({
       secret,
-      encoding: "base32",
+      encoding: 'base32',
       token,
       window: 2,
     });
@@ -209,7 +209,7 @@ export class AuthService {
   async setupMfa(userId: string): Promise<{ secret: string; qrCode: string }> {
     const user = await this.userRepository.findOne({ where: { id: userId } });
     if (!user) {
-      throw new BadRequestException("User not found");
+      throw new BadRequestException('User not found');
     }
 
     const secret = speakeasy.generateSecret({
@@ -219,7 +219,7 @@ export class AuthService {
 
     // Store encrypted secret
     await this.userRepository.update(userId, {
-      mfaSecret: Buffer.from(secret.base32, "utf8"),
+      mfaSecret: Buffer.from(secret.base32, 'utf8'),
     });
 
     return {
@@ -231,7 +231,7 @@ export class AuthService {
   async enableMfa(userId: string, token: string): Promise<void> {
     const valid = await this.verifyMfaToken(userId, token);
     if (!valid) {
-      throw new BadRequestException("Invalid MFA token");
+      throw new BadRequestException('Invalid MFA token');
     }
 
     await this.userRepository.update(userId, { mfaEnabled: true });
@@ -240,7 +240,7 @@ export class AuthService {
   async disableMfa(userId: string, token: string): Promise<void> {
     const valid = await this.verifyMfaToken(userId, token);
     if (!valid) {
-      throw new BadRequestException("Invalid MFA token");
+      throw new BadRequestException('Invalid MFA token');
     }
 
     await this.userRepository.update(userId, {
@@ -250,9 +250,9 @@ export class AuthService {
   }
 
   private async getUserRoles(userId: string): Promise<string[]> {
-    // Query tenantnt memberships to determine roles
-    // This would join with tenantnt_members table
+    // Query tenant memberships to determine roles
+    // This would join with tenant_members table
     // For now, return basic role
-    return ["member"];
+    return ['member'];
   }
 }

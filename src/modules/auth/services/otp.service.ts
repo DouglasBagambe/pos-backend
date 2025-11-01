@@ -1,6 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { RedisService } from 'src/redis/redis.service';
-import { OtpMethod } from 'src/common/constants/users.enum';
+import { OtpMethod } from 'src/commons/shared/enums/user.enums';
 
 interface OTPRecord {
   code: string;

@@ -12,7 +12,7 @@ export const databaseConfig = (
   database: configService.get<string>("DB_NAME"),
   entities: ["dist/**/*.entity{.ts,.js}"],
   synchronize: configService.get<string>("NODE_ENV") === "development",
-  logging: configService.get<string>("NODE_ENV") === "development",
+  logging: false, //configService.get<string>("NODE_ENV") === "development",
   ssl:
     configService.get<string>("DB_SSL") === "true"
       ? { rejectUnauthorized: false }

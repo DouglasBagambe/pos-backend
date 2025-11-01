@@ -1,33 +1,31 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, OnModuleInit, BadRequestException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, Between } from 'typeorm';
-import { AuditLog } from '../../database/entities/audit-log.entity';
 import * as crypto from 'crypto';
-import { ActorType } from 'src/common/constants/users.enum';
+import { AuditLog } from './audit-log.entity';
+import { ActorType } from 'src/commons/shared/enums/user.enums';
 
 @Injectable()
-export class AuditService {
-  private lastLogHash: string = '';
+export class AuditService implements OnModuleInit {
+  private lastLogHash = '';
 
   constructor(
     @InjectRepository(AuditLog)
     private readonly auditRepository: Repository<AuditLog>,
-  ) {
-    this.initializeLastHash();
-  }
+  ) {}
 
-  private async initializeLastHash(): Promise<void> {
-    const lastLog = await this.auditRepository.find({
+  async onModuleInit() {
+    const last = await this.auditRepository.find({
       order: { sequence: 'DESC' },
       take: 1,
     });
-
-    if (lastLog) {
-      this.lastLogHash = lastLog[0].entryHash;
-    }
+    if (last.length) this.lastLogHash = last[0].entryHash;
   }
 
+  /** Core logging entry — chain-linked and hash-verified */
   async log(data: {
+    tenantId?: string;
+    userId?: string;
     actorId: string;
     actorType: ActorType;
     actorIp: string;
@@ -46,11 +44,20 @@ export class AuditService {
     success?: boolean;
     metadata?: any;
   }): Promise<AuditLog> {
-    // Calculate entry hash
+    // Always get the latest hash from DB to avoid race conditions
+    const [last] = await this.auditRepository.find({
+      order: { sequence: 'DESC' },
+      take: 1,
+    });
+    const previousLogHash = last?.entryHash || '';
+
+    const timestamp = new Date();
+
+    // deterministic entry payload for hashing
     const entryData = JSON.stringify({
       ...data,
-      timestamp: new Date().toISOString(),
-      previousLogHash: this.lastLogHash,
+      timestamp: timestamp.toISOString(),
+      previousLogHash,
     });
 
     const entryHash = crypto
@@ -58,43 +65,46 @@ export class AuditService {
       .update(entryData)
       .digest('hex');
 
-    // Create audit log entry
     const log = this.auditRepository.create({
       ...data,
-      previousLogHash: this.lastLogHash,
+      tenantId: data.tenantId,
+      actorId: data.userId,
+      timestamp,
+      previousLogHash,
       entryHash,
-      mfaVerified: data.mfaVerified || false,
+      mfaVerified: data.mfaVerified ?? false,
+      success: data.success ?? true,
     });
 
-    const savedLog = await this.auditRepository.save(log);
-
-    // Update last hash for chain
-    this.lastLogHash = entryHash;
-
-    return savedLog;
+    const saved = await this.auditRepository.save(log);
+    this.lastLogHash = entryHash; // local cache update
+    return saved;
   }
 
+  /** Simple auth-related logging shortcut */
   async logAuthenticationEvent(data: {
     username: string;
     action: string;
     success: boolean;
-    reason?: string;
     ipAddress: string;
-
+    tenantId?: string;
+    reason?: string;
   }): Promise<void> {
     await this.log({
+      tenantId: data.tenantId,
       actorId: data.username,
       actorType: ActorType.USER,
+      actorIp: data.ipAddress,
+      requestId: crypto.randomUUID(),
       actionType: data.action,
       resourceType: 'auth',
       resourceId: data.username,
       success: data.success,
       reason: data.reason,
-      actorIp: data.ipAddress,
-      requestId: crypto.randomUUID(), 
     });
   }
 
+  /** Query paginated audit logs */
   async findAll(filters: {
     tenantId?: string;
     userId?: string;
@@ -109,142 +119,119 @@ export class AuditService {
     page?: number;
     limit?: number;
   }): Promise<{ logs: AuditLog[]; total: number }> {
-    const page = filters.page || 1;
-    const limit = filters.limit || 20;
+    const page = filters.page ?? 1;
+    const limit = filters.limit ?? 20;
     const skip = (page - 1) * limit;
 
-    const queryBuilder = this.auditRepository.createQueryBuilder('log');
+    const qb = this.auditRepository.createQueryBuilder('log');
 
-    if (filters.userId) {
-      queryBuilder.andWhere('log.actorId = :userId', {
-        userId: filters.userId,
-      });
-    }
-
-    if (filters.actorType) {
-      queryBuilder.andWhere('log.actorType = :actorType', {
+    if (filters.tenantId)
+      qb.andWhere('log.tenantId = :tenantId', { tenantId: filters.tenantId });
+    if (filters.userId)
+      qb.andWhere('log.userId = :userId', { userId: filters.userId });
+    if (filters.actorType)
+      qb.andWhere('log.actorType = :actorType', {
         actorType: filters.actorType,
       });
-    }
-
-    if (filters.actionType) {
-      queryBuilder.andWhere('log.actionType = :actionType', {
+    if (filters.actionType)
+      qb.andWhere('log.actionType = :actionType', {
         actionType: filters.actionType,
       });
-    }
-
-    if (filters.resourceType) {
-      queryBuilder.andWhere('log.resourceType = :resourceType', {
+    if (filters.resourceType)
+      qb.andWhere('log.resourceType = :resourceType', {
         resourceType: filters.resourceType,
       });
-    }
-
-    if (filters.namespace) {
-      queryBuilder.andWhere('log.namespace = :namespace', {
+    if (filters.namespace)
+      qb.andWhere('log.namespace = :namespace', {
         namespace: filters.namespace,
       });
-    }
-
-    if (filters.from && filters.to) {
-      queryBuilder.andWhere('log.timestamp BETWEEN :from AND :to', {
+    if (filters.from && filters.to)
+      qb.andWhere('log.timestamp BETWEEN :from AND :to', {
         from: filters.from,
         to: filters.to,
       });
-    }
-
-    if (filters.search) {
-      queryBuilder.andWhere(
-        '(log.actorId LIKE :search OR log.actionType LIKE :search OR log.resourceId LIKE :search)',
+    if (filters.search)
+      qb.andWhere(
+        `(log.actorId ILIKE :search OR log.actionType ILIKE :search OR log.resourceId ILIKE :search)`,
         { search: `%${filters.search}%` },
       );
-    }
 
-    queryBuilder.orderBy('log.sequence', 'DESC').skip(skip).take(limit);
+    qb.orderBy('log.sequence', 'DESC').skip(skip).take(limit);
 
-    const [logs, total] = await queryBuilder.getManyAndCount();
-
+    const [logs, total] = await qb.getManyAndCount();
     return { logs, total };
   }
 
-  async verifyChain(
-    fromSequence: number,
-    toSequence: number,
-  ): Promise<{
-    valid: boolean;
-    errors: Array<{ sequence: number; error: string }>;
-  }> {
-    const logs = await this.auditRepository.find({
-      where: {
-        // sequence: Between(fromSequence, toSequence), // TypeORM Between
-      },
-      order: { sequence: 'ASC' },
-    });
+  /** Validate the audit hash chain integrity */
+  async verifyChain(fromSequence = 1, toSequence?: number) {
+    const qb = this.auditRepository
+      .createQueryBuilder('log')
+      .orderBy('log.sequence', 'ASC');
+    if (toSequence)
+      qb.where('log.sequence BETWEEN :from AND :to', {
+        from: fromSequence,
+        to: toSequence,
+      });
+
+    const logs = await qb.getMany();
+    if (!logs.length) throw new BadRequestException('No logs in range');
 
     const errors: Array<{ sequence: number; error: string }> = [];
-    let previousHash = '';
+    let prevHash = '';
 
     for (const log of logs) {
-      // Skip first log
       if (log.sequence === fromSequence && fromSequence === 1) {
-        previousHash = log.entryHash;
+        prevHash = log.entryHash;
         continue;
       }
-
-      // Verify previous hash matches
-      if (log.previousLogHash !== previousHash) {
+      if (log.previousLogHash !== prevHash) {
         errors.push({
           sequence: log.sequence,
           error: 'Previous hash mismatch',
         });
       }
 
-      // Recompute entry hash
-      const entryData = JSON.stringify({
+      const recomputedData = JSON.stringify({
         actorId: log.actorId,
         actorType: log.actorType,
         actionType: log.actionType,
+        resourceType: log.resourceType,
         resourceId: log.resourceId,
         timestamp: log.timestamp.toISOString(),
         previousLogHash: log.previousLogHash,
       });
 
-      const computedHash = crypto
+      const recomputedHash = crypto
         .createHash('sha256')
-        .update(entryData)
+        .update(recomputedData)
         .digest('hex');
-
-      if (computedHash !== log.entryHash) {
+      if (recomputedHash !== log.entryHash) {
         errors.push({
           sequence: log.sequence,
           error: 'Entry hash verification failed',
         });
       }
-
-      previousHash = log.entryHash;
+      prevHash = log.entryHash;
     }
 
-    return {
-      valid: errors.length === 0,
-      errors,
-    };
+    return { valid: errors.length === 0, errors };
   }
 
+  /** Export logs + verification signature */
   async export(filters: any): Promise<Buffer> {
     const { logs } = await this.findAll(filters);
-
     const exportData = {
       exportedAt: new Date().toISOString(),
       filters,
+      count: logs.length,
       logs,
       signature: this.signExport(logs),
     };
-
     return Buffer.from(JSON.stringify(exportData, null, 2));
   }
 
   private signExport(logs: AuditLog[]): string {
-    // In production, sign with HSM key
-    const data = JSON.stringify(logs.map((l) => l.entryHash));
-    return crypto.createHash('sha256').update(data).digest('hex');
+    const chain = logs.map((l) => l.entryHash).join('');
+    return crypto.createHash('sha256').update(chain).digest('hex');
   }
 }

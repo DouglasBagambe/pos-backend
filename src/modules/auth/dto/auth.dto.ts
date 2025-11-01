@@ -8,7 +8,7 @@ import {
   IsEnum,
   IsBoolean,
 } from 'class-validator';
-import { OtpMethod } from 'src/common/constants/users.enum';
+import { OtpMethod } from 'src/commons/shared/enums/user.enums';
 
 export class LoginDto {
   @IsEmail()
@@ -131,7 +131,6 @@ export class Toggle2FADto {
   method?: OtpMethod;
 }
 
-
 export class SendActivationOTPDto {
   @IsString()
   @MinLength(5, { message: 'Contact must be at least 5 characters' })
@@ -163,7 +162,6 @@ export class ActivateAccountDto {
   })
   password: string;
 }
-
 
 export class SendPasswordResetOTPDto {
   @IsString()

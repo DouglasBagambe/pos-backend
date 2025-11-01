@@ -1,267 +1,284 @@
 import {
   Injectable,
   NotFoundException,
-  ForbiddenException,
+  ConflictException,
   BadRequestException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
-import { CreateTenantDto, UpdateTenantDto, AddMemberDto } from '../dto/tenant.dto';
-import { UserService } from '../../users/users.service';
+import { Repository, FindOptionsWhere } from 'typeorm';
 import { Tenant } from '../entities/tenant.entity';
-import { TenantMember } from '../entities/tenant-member.entity';
-import { TenantMemberRole } from 'src/commons/shared/enums/users.enum';
+import {
+  CreateTenantDto,
+  UpdateTenantDto,
+  SuspendTenantDto,
+  FilterTenantDto,
+} from '../dto/tenant.dto';
+import { TenantStatus } from 'src/commons/shared/enums/tenants.enums';
+import { TenantStatisticsResponseDto } from '../dto/responses/tenant-responses.dto';
 
 @Injectable()
-export class TenantsService {
+export class TenantService {
   constructor(
     @InjectRepository(Tenant)
     private readonly tenantRepository: Repository<Tenant>,
-    @InjectRepository(TenantMember)
-    private readonly memberRepository: Repository<TenantMember>,
-    private readonly userService: UserService,
   ) {}
 
-  async findAll(page: number = 1, limit: number = 20): Promise<Tenant[]> {
-    const skip = (page - 1) * limit;
-    return this.tenantRepository.find({
-      skip,
-      take: limit,
-      order: { createdAt: 'DESC' },
-    });
-  }
-
-  async findUserTenants(
-    userId: string,
-    page: number = 1,
-    limit: number = 20,
-  ): Promise<Tenant[]> {
-    const skip = (page - 1) * limit;
-
-    const memberships = await this.memberRepository.find({
-      where: { userId },
-      relations: ['tenant'],
-      skip,
-      take: limit,
-    });
-
-    return memberships.map((m) => m.tenant);
-  }
-
-  async findOne(tenantId: string, userId: string, isSuperAdmin?: boolean): Promise<Tenant> {
-    // If not super admin, check if user is a member of the tenant
-    if (!isSuperAdmin) {
-      await this.checkUserAccess(userId, tenantId);
-    }
-    const tenant = await this.tenantRepository.findOne({
-      where: { id: tenantId },
-    });
-
-    if (!tenant) {
-      throw new NotFoundException('Tenant not found');
-    } 
-
-    // Get member count
-    const memberCount = await this.memberRepository.count({
-      where: { tenantId },
-    });
-
-    return {
-      ...tenant,
-      memberCount,
-    } as any;
-  }
-
-  async create(createTenantDto: CreateTenantDto, createdBy: string): Promise<Tenant> {
-    // Validate tenant leader exists
-    const tenantLeader = await this.userService.findById(createTenantDto.createdBy);
-
-    if (!tenantLeader) {
-      throw new BadRequestException('Tenant leader not found');
-    }
-
-    // Generate tenant ID from name (slug)
-    const tenantId = createTenantDto.name
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/^-|-$/g, '');
-
-    // Check if tenant ID already exists
-    const existing = await this.tenantRepository.findOne({
-      where: { id: tenantId },
-    });
-
-    if (existing) {
-      throw new BadRequestException('Tenant with this name already exists');
-    }
-
-    const tenant = this.tenantRepository.create({
-      id: tenantId,
-      name: createTenantDto.name,
-      description: createTenantDto.description,
-      tags: createTenantDto.tags || [],
-      createdBy,
-    });
-
-    const savedTenant = await this.tenantRepository.save(tenant);
-
-    // Add tenant leader as member
-    const tenantLeaderMember = this.memberRepository.create({
-      tenantId: savedTenant.id,
-      userId: createTenantDto.createdBy,
-      role: TenantMemberRole.ADMIN,
-      addedBy: createdBy,
-    });
-
-    await this.memberRepository.save(tenantLeaderMember);
-
-    return savedTenant;
-  }
-
-  async update(
-    tenantId: string,
-    updateTenantDto: UpdateTenantDto,
-    userId: string,
+  /**
+   * Create a new tenant
+   */
+  async create(
+    createTenantDto: CreateTenantDto,
+    createdBy: string,
   ): Promise<Tenant> {
-    const tenant = await this.findOne(tenantId, userId);
-
-    // Check if user is tenant leader or super admin
-    await this.checkTenantLeaderAccess(userId, tenantId);
-
-    Object.assign(tenant, updateTenantDto);
-    return this.tenantRepository.save(tenant);
-  }
-
-  async delete(tenantId: string, userId: string): Promise<void> {
-    const tenant = await this.findOne(tenantId, userId);
-    await this.tenantRepository.remove(tenant);
-  }
-
-  async getMembers(tenantId: string, userId: string): Promise<any[]> {
-    await this.checkUserAccess(userId, tenantId);
-
-    const members = await this.memberRepository.find({
-      where: { tenantId },
-      relations: ['user'],
-      order: { addedAt: 'DESC' },
-    });
-
-    return members.map((member) => ({
-      userId: member.userId,
-      email: member.user.email,
-      firstname: member.user.firstname,
-      lastname: member.user.lastname,
-      role: member.role,
-      joinedAt: member.addedAt,
-    }));
-  }
-
-  async addMember(
-    tenantId: string,
-    addMemberDto: AddMemberDto,
-    addedBy: string,
-  ): Promise<any> {
-    await this.checkTenantLeaderAccess(addedBy, tenantId);
-
-    // Check if user exists
-    const user = await this.userService.findById(addMemberDto.user_id);
-
-    if (!user) {
-      throw new BadRequestException('User not found');
-    }
-
-    // Check if already a member
-    const existing = await this.memberRepository.findOne({
-      where: { tenantId, userId: addMemberDto.user_id },
-    });
-
-    if (existing) {
-      throw new BadRequestException('User is already a tenant member');
-    }
-
-    const member = this.memberRepository.create({
-      tenantId,
-      userId: addMemberDto.user_id,
-      role: addMemberDto.role || TenantMemberRole.MEMBER,
-      addedBy,
-    });
-
-    const savedMember = await this.memberRepository.save(member);
-
-    return {
-      userId: savedMember.userId,
-      email: user.email,
-      firstname: user.firstname,
-      lastname: user.lastname,
-      role: savedMember.role,
-      joinedAt: savedMember.addedAt,
-    };
-  }
-
-  async removeMember(
-    tenantId: string,
-    memberId: string,
-    removedBy: string,
-  ): Promise<void> {
-    await this.checkTenantLeaderAccess(removedBy, tenantId);
-
-    const member = await this.memberRepository.findOne({
-      where: { tenantId, userId: memberId },
-    });
-
-    if (!member) {
-      throw new NotFoundException('Member not found');
-    }
-
-    // Prevent removing the last tenant leader
-    if (member.role === TenantMemberRole.ADMIN) {
-      const leaderCount = await this.memberRepository.count({
-        where: { tenantId, role: TenantMemberRole.ADMIN },
+    // Check if domain is already taken
+    if (createTenantDto.domain) {
+      const existingTenant = await this.tenantRepository.findOne({
+        where: { domain: createTenantDto.domain },
       });
 
-      if (leaderCount === 1) {
-        throw new BadRequestException('Cannot remove the last tenant leader');
+      if (existingTenant) {
+        throw new ConflictException(
+          `Domain '${createTenantDto.domain}' is already taken`,
+        );
       }
     }
 
-    await this.memberRepository.remove(member);
-  }
-
-  // Helper methods
-  private async checkUserAccess(userId: string, tenantId: string): Promise<void> {
-    const membership = await this.memberRepository.findOne({
-      where: { tenantId, userId },
+    const tenant = this.tenantRepository.create({
+      ...createTenantDto,
+      createdBy,
+      status: TenantStatus.PENDING,
     });
 
-    if (!membership) {
-      throw new ForbiddenException('You do not have access to this tenant');
+    return await this.tenantRepository.save(tenant);
+  }
+
+  /**
+   * Find tenant by ID
+   */
+  async findById(id: string): Promise<Tenant> {
+    const tenant = await this.tenantRepository.findOne({
+      where: { id },
+      relations: ['members', 'members.user', 'members.roles'],
+    });
+
+    if (!tenant) {
+      throw new NotFoundException(`Tenant with ID '${id}' not found`);
     }
+
+    return tenant;
   }
 
-  private async checkTenantLeaderAccess(
-    userId: string,
-    tenantId: string,
-  ): Promise<void> {
-    const membership = await this.memberRepository.findOne({
-      where: { tenantId, userId },
+  /**
+   * Find tenant by domain
+   */
+  async findByDomain(domain: string): Promise<Tenant> {
+    const tenant = await this.tenantRepository.findOne({
+      where: { domain },
+      relations: ['members'],
     });
 
-    if (!membership || membership.role !== TenantMemberRole.ADMIN) {
-      throw new ForbiddenException('Tenant leader access required');
+    if (!tenant) {
+      throw new NotFoundException(`Tenant with domain '${domain}' not found`);
     }
+
+    return tenant;
   }
 
-  async isTenantLeader(userId: string, tenantId: string): Promise<boolean> {
-    const membership = await this.memberRepository.findOne({
-      where: { tenantId, userId, role: TenantMemberRole.ADMIN },
+  /**
+   * Find all tenants with filters and pagination
+   */
+  async findAll(filterDto: FilterTenantDto) {
+    const { status, type, search, isVerified, industry, page, limit } =
+      filterDto;
+
+    const where: FindOptionsWhere<Tenant> = {};
+
+    if (status) {
+      where.status = status;
+    }
+
+    if (type) {
+      where.type = type;
+    }
+
+    if (isVerified !== undefined) {
+      where.isVerified = isVerified;
+    }
+
+    if (industry) {
+      where.industry = industry;
+    }
+
+    const queryBuilder = this.tenantRepository.createQueryBuilder('tenant');
+
+    // Apply where conditions
+    Object.entries(where).forEach(([key, value]) => {
+      queryBuilder.andWhere(`tenant.${key} = :${key}`, { [key]: value });
     });
-    return !!membership;
+
+    // Search across multiple fields
+    if (search) {
+      queryBuilder.andWhere(
+        '(tenant.name ILIKE :search OR tenant.registeredName ILIKE :search OR tenant.domain ILIKE :search)',
+        { search: `%${search}%` },
+      );
+    }
+
+    // Pagination
+    const skip = (page - 1) * limit;
+    queryBuilder.skip(skip).take(limit);
+
+    // Add sorting
+    queryBuilder.orderBy('tenant.createdAt', 'DESC');
+
+    const [tenants, total] = await queryBuilder.getManyAndCount();
+
+    return {
+      data: tenants,
+      meta: {
+        total,
+        page,
+        limit,
+        totalPages: Math.ceil(total / limit),
+      },
+    };
   }
 
-  async isMember(userId: string, tenantId: string): Promise<boolean> {
-    const membership = await this.memberRepository.findOne({
-      where: { tenantId, userId },
-    });
-    return !!membership;
+  /**
+   * Update tenant
+   */
+  async update(
+    id: string,
+    updateTenantDto: UpdateTenantDto,
+    updatedBy: string,
+  ): Promise<Tenant> {
+    const tenant = await this.findById(id);
+
+    // Check domain uniqueness if being updated
+    if (updateTenantDto.domain && updateTenantDto.domain !== tenant.domain) {
+      const existingTenant = await this.tenantRepository.findOne({
+        where: { domain: updateTenantDto.domain },
+      });
+
+      if (existingTenant) {
+        throw new ConflictException(
+          `Domain '${updateTenantDto.domain}' is already taken`,
+        );
+      }
+    }
+
+    Object.assign(tenant, updateTenantDto);
+    tenant.updatedBy = updatedBy;
+
+    return await this.tenantRepository.save(tenant);
+  }
+
+  /**
+   * Activate tenant
+   */
+  async activate(id: string, activatedBy: string): Promise<Tenant> {
+    const tenant = await this.findById(id);
+
+    if (tenant.status === TenantStatus.ACTIVE) {
+      throw new BadRequestException('Tenant is already active');
+    }
+
+    tenant.status = TenantStatus.ACTIVE;
+    tenant.suspendedAt = null;
+    tenant.suspendedBy = null;
+    tenant.suspensionReason = null;
+    tenant.updatedBy = activatedBy;
+
+    return await this.tenantRepository.save(tenant);
+  }
+
+  /**
+   * Suspend tenant
+   */
+  async suspend(
+    id: string,
+    suspendDto: SuspendTenantDto,
+    suspendedBy: string,
+  ): Promise<Tenant> {
+    const tenant = await this.findById(id);
+
+    if (tenant.status === TenantStatus.SUSPENDED) {
+      throw new BadRequestException('Tenant is already suspended');
+    }
+
+    tenant.status = TenantStatus.SUSPENDED;
+    tenant.suspendedAt = new Date();
+    tenant.suspendedBy = suspendedBy;
+    tenant.suspensionReason = suspendDto.reason;
+    tenant.updatedBy = suspendedBy;
+
+    return await this.tenantRepository.save(tenant);
+  }
+
+  /**
+   * Verify tenant
+   */
+  async verify(id: string, verifiedBy: string): Promise<Tenant> {
+    const tenant = await this.findById(id);
+
+    if (tenant.isVerified) {
+      throw new BadRequestException('Tenant is already verified');
+    }
+
+    tenant.isVerified = true;
+    tenant.updatedBy = verifiedBy;
+
+    return await this.tenantRepository.save(tenant);
+  }
+
+  /**
+   * Soft delete tenant
+   */
+  async softDelete(id: string, deletedBy: string): Promise<void> {
+    const tenant = await this.findById(id);
+
+    tenant.softDelete();
+    tenant.updatedBy = deletedBy;
+
+    await this.tenantRepository.save(tenant);
+  }
+
+  /**
+   * Check if user can be added to tenant (capacity check)
+   */
+  async canAddUser(tenantId: string): Promise<boolean> {
+    const tenant = await this.findById(tenantId);
+
+    return tenant.currentUsers < tenant.maxUsers;
+  }
+
+  /**
+   * Increment current user count
+   */
+  async incrementUserCount(tenantId: string): Promise<void> {
+    await this.tenantRepository.increment({ id: tenantId }, 'currentUsers', 1);
+  }
+
+  /**
+   * Decrement current user count
+   */
+  async decrementUserCount(tenantId: string): Promise<void> {
+    await this.tenantRepository.decrement({ id: tenantId }, 'currentUsers', 1);
+  }
+
+  /**
+   * Get tenant statistics
+   */
+  async getStatistics(tenantId: string): Promise<TenantStatisticsResponseDto> {
+    const tenant = await this.findById(tenantId);
+
+    return {
+      totalMembers: tenant.currentUsers,
+      maxMembers: tenant.maxUsers,
+      utilization: (tenant.currentUsers / tenant.maxUsers) * 100,
+      status: tenant.status,
+      isVerified: tenant.isVerified,
+      createdAt: tenant.createdAt,
+    };
   }
 }

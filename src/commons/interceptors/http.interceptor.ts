@@ -4,16 +4,16 @@ import {
   Injectable,
   NestInterceptor,
   ForbiddenException,
-} from "@nestjs/common";
-import { Observable, throwError } from "rxjs";
-import { catchError, tap } from "rxjs/operators";
-import { logger } from "src/commons/utils/winston-logger";
-import { UserRole } from "../shared/enums/users.enum";
-import { jsonPreview } from "../utils/json-preview";
+} from '@nestjs/common';
+import { Observable, throwError } from 'rxjs';
+import { catchError, tap } from 'rxjs/operators';
+import { logger } from 'src/commons/utils/winston-logger';
+import { UserRole } from '../shared/enums/user.enums';
+import { jsonPreview } from '../utils/json-preview';
 
 type AnyObj = Record<string, any>;
 
-const isProd = process.env.NODE_ENV === "production";
+const isProd = process.env.NODE_ENV === 'production';
 const LOG_SAMPLE_RATE = Math.min(
   1,
   Math.max(0, Number(process.env.LOG_SAMPLE_RATE ?? 1)),
@@ -21,14 +21,14 @@ const LOG_SAMPLE_RATE = Math.min(
 const LOG_MAX_REQ = Number(process.env.LOG_MAX_REQ ?? 1000);
 const LOG_MAX_RES = Number(process.env.LOG_MAX_RES ?? 500);
 const READONLY_ROLES = new Set<string>(
-  (process.env.READONLY_ROLES ?? `${UserRole.VIEWER},${UserRole.AUDITOR}`)
-    .split(",")
+  (process.env.READONLY_ROLES ?? `${UserRole.FINANCE_AUDIT},${UserRole.MEMBER}`)
+    .split(',')
     .map((s) => s.trim())
     .filter(Boolean),
 );
 
-const levelEnabled = (level: "info" | "warn" | "error") =>
-  typeof (logger as any).isLevelEnabled === "function"
+const levelEnabled = (level: 'info' | 'warn' | 'error') =>
+  typeof (logger as any).isLevelEnabled === 'function'
     ? (logger as any).isLevelEnabled(level)
     : true;
 
@@ -48,16 +48,16 @@ const logBoth = {
 };
 
 function logPlain(
-  label: "Request" | "Response" | "Error",
+  label: 'Request' | 'Response' | 'Error',
   data: Record<string, any>,
-  level: "info" | "warn" | "error" = "info",
+  level: 'info' | 'warn' | 'error' = 'info',
 ) {
   const ts = new Date().toISOString();
   const logStr = `${ts} [${level.toUpperCase()}] ${label}:\n${JSON.stringify(data, null, 2)}`;
-  if (level === "info") {
+  if (level === 'info') {
     logger.info(logStr);
     if (!isProd) console.log(logStr);
-  } else if (level === "warn") {
+  } else if (level === 'warn') {
     logger.warn(logStr);
     if (!isProd) console.warn(logStr);
   } else {
@@ -71,7 +71,7 @@ function shouldSample(): boolean {
   return Math.random() < LOG_SAMPLE_RATE;
 }
 
-function safeJson(obj: any, fallback = "{}"): string {
+function safeJson(obj: any, fallback = '{}'): string {
   try {
     return JSON.stringify(obj);
   } catch {
@@ -80,12 +80,12 @@ function safeJson(obj: any, fallback = "{}"): string {
 }
 
 function sanitize(obj: any, sensitive: string[]): any {
-  if (!obj || typeof obj !== "object") return obj;
+  if (!obj || typeof obj !== 'object') return obj;
   if (Array.isArray(obj)) return obj.map((v) => sanitize(v, sensitive));
   const out: AnyObj = {};
   for (const [k, v] of Object.entries(obj)) {
-    if (sensitive.includes(k)) out[k] = "[FILTERED]";
-    else if (v && typeof v === "object") out[k] = sanitize(v, sensitive);
+    if (sensitive.includes(k)) out[k] = '[FILTERED]';
+    else if (v && typeof v === 'object') out[k] = sanitize(v, sensitive);
     else out[k] = v;
   }
   return out;
@@ -97,12 +97,12 @@ function trunc(s: string, max: number): string {
 }
 
 function userLabel(u: any): string {
-  if (!u) return "Guest";
+  if (!u) return 'Guest';
   const name =
-    [u.firstname, u.lastname].filter(Boolean).join(" ") ||
+    [u.firstname, u.lastname].filter(Boolean).join(' ') ||
     u.email ||
     `id:${u.id}`;
-  return `${name}${u.telephone ? " " + u.telephone : ""}`;
+  return `${name}${u.telephone ? ' ' + u.telephone : ''}`;
 }
 
 @Injectable()
@@ -123,41 +123,41 @@ export class HttpLoggingInterceptor implements NestInterceptor {
     const { method, url, body, params, query, headers } = req;
     const ip =
       req.ip ||
-      headers?.["x-forwarded-for"] ||
+      headers?.['x-forwarded-for'] ||
       req.connection?.remoteAddress ||
       req.socket?.remoteAddress;
     const host = req.hostname || headers?.host;
-    const ua = headers?.["user-agent"];
+    const ua = headers?.['user-agent'];
     const user = req.user;
     const start = Date.now();
 
     // sanitize inputs
     const filteredBody = sanitize(body, [
-      "password",
-      "passcode",
-      "pin",
-      "oldPassword",
-      "newPassword",
-      "access_token",
-      "refresh_token",
-      "token",
-      "otp",
-      "secret",
+      'password',
+      'passcode',
+      'pin',
+      'oldPassword',
+      'newPassword',
+      'access_token',
+      'refresh_token',
+      'token',
+      'otp',
+      'secret',
     ]);
 
     // read-only enforcement
     if (user?.roles?.length) {
       const names: string[] = user.roles.map((r: any) => r.name);
       const isReadOnly = names.some((n) => READONLY_ROLES.has(n));
-      if (isReadOnly && method !== "GET") {
-        const payload = method === "GET" ? { query } : { body: filteredBody };
-        if (shouldSample() && levelEnabled("warn")) {
+      if (isReadOnly && method !== 'GET') {
+        const payload = method === 'GET' ? { query } : { body: filteredBody };
+        if (shouldSample() && levelEnabled('warn')) {
           const payloadStr = trunc(safeJson(payload), LOG_MAX_REQ);
           logBoth.warn({
             ts: new Date().toISOString(),
             requestId,
-            level: "warn",
-            msg: "Read-only role attempted non-GET request",
+            level: 'warn',
+            msg: 'Read-only role attempted non-GET request',
             method,
             url,
             user: userLabel(user),
@@ -171,15 +171,15 @@ export class HttpLoggingInterceptor implements NestInterceptor {
         return throwError(
           () =>
             new ForbiddenException(
-              "Forbidden: read-only role can only view data",
+              'Forbidden: read-only role can only view data',
             ),
         );
       }
     }
 
     // request log (sampled)
-    if (shouldSample() && levelEnabled("info")) {
-      const reqPayload = method === "GET" ? { query } : { body: filteredBody };
+    if (shouldSample() && levelEnabled('info')) {
+      const reqPayload = method === 'GET' ? { query } : { body: filteredBody };
       const reqPreview = jsonPreview(reqPayload, {
         maxString: 200,
         maxArray: 30,
@@ -187,7 +187,7 @@ export class HttpLoggingInterceptor implements NestInterceptor {
         maxDepth: 50,
       });
 
-      logPlain("Request", {
+      logPlain('Request', {
         ts: new Date().toISOString(),
         requestId,
         user: userLabel(user),
@@ -205,12 +205,12 @@ export class HttpLoggingInterceptor implements NestInterceptor {
     return next.handle().pipe(
       tap((data) => {
         const duration = Date.now() - start;
-        if (shouldSample() && levelEnabled("info")) {
+        if (shouldSample() && levelEnabled('info')) {
           const filtered = sanitize(data, [
-            "access_token",
-            "refresh_token",
-            "token",
-            "secret",
+            'access_token',
+            'refresh_token',
+            'token',
+            'secret',
           ]);
           const resPreview = jsonPreview(filtered, {
             maxString: 200,
@@ -219,7 +219,7 @@ export class HttpLoggingInterceptor implements NestInterceptor {
             maxDepth: 50,
           });
 
-          logPlain("Response", {
+          logPlain('Response', {
             ts: new Date().toISOString(),
             requestId,
             user: userLabel(user),
@@ -245,13 +245,13 @@ export class HttpLoggingInterceptor implements NestInterceptor {
           { maxString: 300, maxDepth: 3, maxProps: 20 },
         );
 
-        if (shouldSample() && levelEnabled("error")) {
-          logPlain("Error", {
+        if (shouldSample() && levelEnabled('error')) {
+          logPlain('Error', {
             ts: new Date().toISOString(),
             requestId,
             user: userLabel(user),
-            level: "error",
-            msg: "HTTP error",
+            level: 'error',
+            msg: 'HTTP error',
             method,
             url,
             status,

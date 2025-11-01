@@ -1,111 +1,250 @@
-import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
+import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
 import {
   IsString,
-  IsNotEmpty,
   IsOptional,
   IsArray,
   IsEnum,
+  IsInt,
+  Min,
+  Max,
   IsUUID,
   MinLength,
   MaxLength,
-} from "class-validator";
-import { TenantMemberRole } from "src/commons/shared/enums/users.enum";
+  IsEmail,
+  IsObject,
+  IsUrl,
+  IsBoolean,
+} from 'class-validator';
+import { Type } from 'class-transformer';
+import {
+  MembershipRoleEnum,
+  MembershipStatus,
+} from 'src/commons/shared/enums/tenants.enums';
+import {
+  TenantStatus,
+  TenantType,
+} from 'src/commons/shared/enums/tenants.enums';
 
 export class CreateTenantDto {
-  @ApiProperty({
-    description: "Tenant name (will be converted to ID)",
-    example: "Platform Tenant",
-  })
   @IsString()
-  @IsNotEmpty()
-  @MinLength(3)
-  @MaxLength(64)
+  @MaxLength(255)
   name: string;
 
-  @ApiPropertyOptional({
-    description: "Tenant description",
-    example: "Manages platform infrastructure",
-  })
-  @IsString()
   @IsOptional()
-  @MaxLength(500)
+  @IsString()
+  @MaxLength(255)
+  registeredName?: string;
+
+  @IsOptional()
+  @IsString()
   description?: string;
 
-  @ApiProperty({
-    description: "User ID of the tenant leader",
-    example: "123e4567-e89b-12d3-a456-426614174000",
-  })
-  @IsUUID()
-  @IsNotEmpty()
-  createdBy?: string;
+  @IsOptional()
+  @IsEnum(TenantType)
+  type?: TenantType;
 
-  @ApiPropertyOptional({
-    description: "Tenant tags",
-    example: ["engineering", "platform"],
-  })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  maxUsers?: number;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(255)
+  domain?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  industry?: string;
+
+  @IsOptional()
+  @IsUrl()
+  @MaxLength(255)
+  website?: string;
+
+  @IsOptional()
+  @IsString()
+  address?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  tin?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  vrn?: string;
+
+  @IsOptional()
   @IsArray()
-  @IsOptional()
+  @IsString({ each: true })
   tags?: string[];
+
+  @IsOptional()
+  @IsObject()
+  settings?: {
+    allowSelfRegistration?: boolean;
+    requireApproval?: boolean;
+    defaultRole?: string;
+    features?: string[];
+    branding?: {
+      logo?: string;
+      primaryColor?: string;
+      secondaryColor?: string;
+    };
+  };
+
+  @IsOptional()
+  @IsObject()
+  metadata?: Record<string, any>;
 }
 
-export class UpdateTenantDto {
-  @ApiPropertyOptional({ description: "Tenant name" })
-  @IsString()
-  @IsOptional()
-  @MinLength(3)
-  @MaxLength(64)
-  name?: string;
+export class UpdateTenantDto extends PartialType(CreateTenantDto) {}
 
-  @ApiPropertyOptional({ description: "Tenant description" })
-  @IsString()
+export class FilterTenantDto {
   @IsOptional()
+  @IsEnum(TenantStatus)
+  status?: TenantStatus;
+
+  @IsOptional()
+  @IsEnum(TenantType)
+  type?: TenantType;
+
+  @IsOptional()
+  @IsString()
+  search?: string; // Search in name, registeredName, domain
+
+  @IsOptional()
+  @IsBoolean()
+  @Type(() => Boolean)
+  isVerified?: boolean;
+
+  @IsOptional()
+  @IsString()
+  industry?: string;
+
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Type(() => Number)
+  page?: number = 1;
+
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Type(() => Number)
+  limit?: number = 10;
+}
+
+export class SuspendTenantDto {
+  @ApiProperty({ example: 'Violation of terms of service' })
+  @IsString()
+  @MinLength(10)
   @MaxLength(500)
-  description?: string;
-
-  @ApiPropertyOptional({ description: "Tenant tags" })
-  @IsArray()
-  @IsOptional()
-  tags?: string[];
+  reason: string;
 }
-
-export class AddMemberDto {
-  @ApiProperty({
-    description: "User ID to add",
-    example: "123e4567-e89b-12d3-a456-426614174000",
-  })
+export class AddMembershipDto {
   @IsUUID()
-  @IsNotEmpty()
-  user_id: string;
+  userId: string;
 
-  @ApiProperty({
-    description: "Member role",
-    enum: TenantMemberRole,
-    example: TenantMemberRole.MEMBER,
-  })
-  @IsEnum(TenantMemberRole)
-  @IsNotEmpty()
-  role: TenantMemberRole;
+  @IsUUID()
+  tenantId: string;
+
+  @IsArray()
+  @IsUUID('4', { each: true })
+  roleIds: string[];
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  department?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  jobTitle?: string;
+
+  @IsOptional()
+  @IsObject()
+  permissions?: {
+    canInvite?: boolean;
+    canRemove?: boolean;
+    canEdit?: boolean;
+    canViewReports?: boolean;
+    canManageBilling?: boolean;
+    customPermissions?: string[];
+  };
+
+  @IsOptional()
+  @IsObject()
+  metadata?: Record<string, any>;
+}
+export class UpdateMembershipDto {
+  @IsOptional()
+  @IsArray()
+  @IsUUID('4', { each: true })
+  roleIds?: string[];
+
+  @IsOptional()
+  @IsEnum(MembershipStatus)
+  status?: MembershipStatus;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  department?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  jobTitle?: string;
+
+  @IsOptional()
+  @IsObject()
+  permissions?: {
+    canInvite?: boolean;
+    canRemove?: boolean;
+    canEdit?: boolean;
+    canViewReports?: boolean;
+    canManageBilling?: boolean;
+    customPermissions?: string[];
+  };
+
+  @IsOptional()
+  @IsObject()
+  metadata?: Record<string, any>;
 }
 
-export class TenantResponseDto {
-  @ApiProperty()
-  id: string;
+export class TenantFilterDto {
+  @ApiPropertyOptional({ enum: TenantStatus })
+  @IsEnum(TenantStatus)
+  @IsOptional()
+  status?: TenantStatus;
 
-  @ApiProperty()
-  name: string;
+  @ApiPropertyOptional({ enum: TenantType })
+  @IsEnum(TenantType)
+  @IsOptional()
+  type?: TenantType;
 
-  @ApiPropertyOptional()
-  description?: string;
+  @ApiPropertyOptional({ example: 'technology' })
+  @IsString()
+  @IsOptional()
+  search?: string;
 
-  @ApiProperty()
-  createdAt: Date;
+  @ApiPropertyOptional({ example: 1, minimum: 1 })
+  @IsInt()
+  @Min(1)
+  @Type(() => Number)
+  @IsOptional()
+  page?: number;
 
-  @ApiProperty()
-  updatedAt: Date;
-
-  @ApiProperty()
-  memberCount: number;
-
-  @ApiProperty()
-  tags: string[];
+  @ApiPropertyOptional({ example: 20, minimum: 1, maximum: 100 })
+  @IsInt()
+  @Min(1)
+  @Max(100)
+  @Type(() => Number)
+  @IsOptional()
+  limit?: number;
 }

@@ -1,19 +1,19 @@
-import { Module, OnModuleInit } from '@nestjs/common';
-import { AuthModule } from 'src/modules/auth/auth.module';
-import { SeedService } from './seeder.service';
+import { Module } from '@nestjs/common';
+import { SeederService } from './seeder.service';
 import { UsersModule } from 'src/modules/users/users.module';
+import { TenantsModule } from 'src/modules/tenants/tenant.module';
 
 @Module({
-  imports: [AuthModule, UsersModule],
-  providers: [SeedService],
-  exports: [SeedService],
+  imports: [TenantsModule, UsersModule],
+  providers: [SeederService],
+  exports: [SeederService],
 })
-export class SeederModule implements OnModuleInit {
-  constructor(private readonly seederService: SeedService) {}
-  async onModuleInit() {
+export class SeederModule {
+  constructor(private readonly seederService: SeederService) {}
+  async onApplicationBootstrap() {
     if (process.env.SEED_DATABASE === 'true') {
       console.log('Seeding database...');
-      await this.seederService.seedAll();
+      await this.seederService.run();
     }
   }
 }

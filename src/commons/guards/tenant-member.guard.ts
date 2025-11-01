@@ -3,31 +3,29 @@ import {
   CanActivate,
   ExecutionContext,
   ForbiddenException,
-} from "@nestjs/common";
-import { TenantMembershipService } from "src/modules/tenants/services/tenant-membership.service";
+} from '@nestjs/common';
+import { MembershipService } from 'src/modules/tenants/services/membership.service';
 
 @Injectable()
-export class TenantMemberGuard implements CanActivate {
-  constructor(
-    private readonly tenantntMembershipService: TenantMembershipService,
-  ) {}
+export class MembershipGuard implements CanActivate {
+  constructor(private readonly membershipService: MembershipService) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const request = context.switchToHttp().getRequest();
     const user = request.user;
-    const tenantntId = request.paramtenantnantId;
+    const tenantId = request.paramtenantnantId;
 
-    if (!user || !tenantntId) {
-      throw new ForbiddenException("Authentication required");
+    if (!user || !tenantId) {
+      throw new ForbiddenException('Authentication required');
     }
 
-    const isMember = await this.tenantntMembershipService.isTenantMember(
+    const isMembership = await this.membershipService.isMember(
       user.id,
-      tenantntId,
+      tenantId,
     );
 
-    if (!isMember) {
-      throw new ForbiddenException("You are not a member of this tenantnt");
+    if (!isMembership) {
+      throw new ForbiddenException('You are not a member of this tenant');
     }
 
     return true;

@@ -14,18 +14,16 @@ import {
   Logger,
 } from '@nestjs/common';
 import { Request, Response } from 'express';
-import { JwtAuthGuard } from 'src/common/guards/jwt-auth.guard';
-import { PasswordAuthService } from './password-auth.service';
-import { MtnAdService } from './mtn-ad.service';
-import { SSOService } from './sso.service';
-import { OtpService } from './otp.service';
-import { TotpService } from './totp.service';
-import { ActivationService } from './activation.service';
-import { PasswordResetService } from './password-reset.service';
+import { PasswordAuthService } from './services/password-auth.service';
+import { LocalActiveDirectoryService } from './services/active-directory.service';
+import { SSOService } from './services/sso.service';
+import { OtpService } from './services/otp.service';
+import { TotpService } from './services/totp.service';
+import { ActivationService } from './services/activation.service';
+import { PasswordResetService } from './services/password-reset.service';
 import { JwtService } from '@nestjs/jwt';
-import { UserService } from '../users/users.service';
-import { EmailService } from '../notifications/email.service';
 import * as bcrypt from 'bcryptjs';
+
 import {
   VerifyOtpDto,
   VerifyTotpDto,
@@ -44,14 +42,17 @@ import {
   ResetPasswordNewDto,
   UnifiedLoginDto,
 } from './dto/auth.dto';
-import { OtpMethod } from 'src/common/constants/users.enum';
+import { OtpMethod } from 'src/commons/shared/enums/user.enums';
+import { UserService } from 'src/modules/users/services/users.service';
+import { EmailService } from 'src/notifications/email.service';
+import { JwtAuthGuard } from 'src/commons/guards/jwt-auth.guard';
 
 @Controller('auth')
 export class AuthController {
   private readonly logger = new Logger(AuthController.name);
   constructor(
     private readonly passwordAuthService: PasswordAuthService,
-    private readonly mtnAdService: MtnAdService,
+    private readonly mtnAdService: LocalActiveDirectoryService,
     private readonly ssoService: SSOService,
     private readonly otpService: OtpService,
     private readonly totpService: TotpService,

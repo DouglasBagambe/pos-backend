@@ -8,13 +8,12 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import * as crypto from 'crypto';
 import * as bcrypt from 'bcryptjs';
-import { User } from 'src/database/entities/user.entity';
-import { UserService } from '../users/users.service';
-import { EmailService } from '../notifications/email.service';
-import { SmsService } from '../notifications/sms.service';
-import { AuditService } from '../audit/audit.service';
-import { AuditActionEnum } from 'src/common/constants/audit.enum';
-import { OtpMethod } from 'src/common/constants/users.enum';
+import { User } from 'src/modules/users/entities/user.entity';
+import { AuditService } from 'src/modules/audit/audit.service';
+import { OtpMethod } from 'src/commons/shared/enums/user.enums';
+import { EmailService } from 'src/notifications/email.service';
+import { SmsService } from 'src/notifications/sms.service';
+import { AuditActionEnum } from 'src/commons/shared/enums/audit.enums';
 
 interface OTPRecord {
   code: string;
@@ -48,7 +47,6 @@ export class PasswordResetService {
   constructor(
     @InjectRepository(User)
     private readonly userRepository: Repository<User>,
-    private readonly userService: UserService,
     private readonly emailService: EmailService,
     private readonly smsService: SmsService,
     private readonly auditService: AuditService,
@@ -327,7 +325,7 @@ export class PasswordResetService {
     // Log audit event
     await this.auditService.logAuthenticationEvent({
       username: user.email,
-      action: AuditActionEnum.USER_PASSWORD_RESET_COMPLETED,
+      action: AuditActionEnum.PASSWORD_RESET_COMPLETED,
       success: true,
       reason: 'Password reset successfully',
       ipAddress: ip || 'unknown',

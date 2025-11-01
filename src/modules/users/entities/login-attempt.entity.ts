@@ -8,11 +8,12 @@ import {
   JoinColumn,
 } from 'typeorm';
 import { User } from './user.entity';
+import { BaseEntity, IdType } from 'src/commons/shared/entities/base.entity';
 
 @Entity('login_attempts')
 @Index(['email', 'success', 'attemptedAt'])
 @Index(['userId', 'attemptedAt'])
-export class LoginAttempt {
+export class LoginAttempt extends BaseEntity<IdType.UUID> {
   @PrimaryGeneratedColumn('uuid')
   id: string;
 

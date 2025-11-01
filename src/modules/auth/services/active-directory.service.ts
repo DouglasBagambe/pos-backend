@@ -12,17 +12,17 @@ import { Cache, CACHE_MANAGER } from '@nestjs/cache-manager';
 import { OtpService } from './otp.service';
 import { TotpService } from './totp.service';
 import { LocationService } from './location.service';
-import { User } from 'src/database/entities/user.entity';
-import { UserService } from '../users/users.service';
+import { User } from 'src/modules/users/entities/user.entity';
 import { LoginAttemptService } from './login-attempt.service';
-import { AuditService } from '../audit/audit.service';
-import { AuditActionEnum } from 'src/common/constants/audit.enum';
-import { OtpMethod, UserStatus } from 'src/common/constants/users.enum';
+import { AuditService } from '../../audit/audit.service';
+import { OtpMethod, UserStatus } from 'src/commons/shared/enums/user.enums';
+import { UserService } from '../../users/services/users.service';
+import { AuditActionEnum } from 'src/commons/shared/enums/audit.enums';
 
 @Injectable()
-export class MtnAdService {
-  private readonly logger = new Logger(MtnAdService.name);
-  private readonly MTNAD_LOGIN_URL: string;
+export class LocalActiveDirectoryService {
+  private readonly logger = new Logger(LocalActiveDirectoryService.name);
+  private readonly ACTIVE_DIRECTORY_URL: string;
 
   constructor(
     private readonly httpService: HttpService,
@@ -35,7 +35,9 @@ export class MtnAdService {
     private readonly locationService: LocationService,
     @Inject(CACHE_MANAGER) private cacheManager: Cache,
   ) {
-    this.MTNAD_LOGIN_URL = this.configService.get<string>('MTNAD_LOGIN_URL');
+    this.ACTIVE_DIRECTORY_URL = this.configService.get<string>(
+      'ACTIVE_DIRECTORY_URL',
+    );
   }
 
   /**
@@ -110,7 +112,10 @@ export class MtnAdService {
     // Authenticate with MTN AD
     try {
       const response = await firstValueFrom(
-        this.httpService.post(this.MTNAD_LOGIN_URL, { username, password }),
+        this.httpService.post(this.ACTIVE_DIRECTORY_URL, {
+          username,
+          password,
+        }),
       );
 
       if (!response?.data) {

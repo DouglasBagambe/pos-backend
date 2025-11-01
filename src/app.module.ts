@@ -31,6 +31,7 @@ import { bullConfig } from "./config/bull.config";
 import { mailerConfig } from "./config/mailer.config";
 import { cacheConfig } from "./config/cache.config";
 import { NotificationsModule } from "./notifications/notifications.module";
+import { RedisModule } from "./redis/redis.module";
 @Module({
   imports: [
     ConfigModule.forRoot({
@@ -69,6 +70,7 @@ import { NotificationsModule } from "./notifications/notifications.module";
       inject: [ConfigService],
       useFactory: async (config: ConfigService) => cacheConfig(config),
     }),
+    RedisModule,
 
     // Rate limiting for API endpoints
     // ThrottlerModule.forRoot({
