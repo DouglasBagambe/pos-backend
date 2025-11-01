@@ -29,7 +29,7 @@ export function setupSwagger(app: INestApplication) {
     .addServer(process.env.API_URL || 'https://localhost:8086', 'Local server')
     .build();
   const document = SwaggerModule.createDocument(app, config);
-  SwaggerModule.setup("", app, document, {
+  SwaggerModule.setup("/api", app, document, {
     swaggerOptions: {
       persistAuthorization: true,
     },

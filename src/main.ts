@@ -22,7 +22,6 @@ import { ensureLocalhostSSL } from "./commons/utils/ssl.util";
 async function bootstrap() {
   try {
     const httpsOptions = await ensureLocalhostSSL();
-
     const fastifyAdapter = new FastifyAdapter({
       logger: false,
       https: httpsOptions,
