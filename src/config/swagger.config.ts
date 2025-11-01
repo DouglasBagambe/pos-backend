@@ -53,6 +53,6 @@ export function setupSwagger(app: INestApplication) {
   };
 
   // ✅ Serve UI at docs (with docs-json for OpenAPI)
-  SwaggerModule.setup("/", app, document, customOptions);
+  SwaggerModule.setup("/docs/default", app, document, customOptions);
 }
 
