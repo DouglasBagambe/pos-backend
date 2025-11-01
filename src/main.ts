@@ -23,10 +23,10 @@ async function bootstrap() {
   try {
     const httpsOptions = await ensureLocalhostSSL();
     const fastifyAdapter = new FastifyAdapter({
-      logger: false,
+      logger: true,
       https: httpsOptions,
       trustProxy: true,
-      
+
     });
 
     const app = await NestFactory.create<NestFastifyApplication>(
