@@ -16,7 +16,6 @@ export class GroupedPermissionsResponseDto {
     type: 'object',
     additionalProperties: {
       type: 'array',
-      items: { $ref: '#/components/schemas/PermissionResponseDto' }
     },
     example: {
       users: [
