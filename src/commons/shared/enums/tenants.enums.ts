@@ -50,26 +50,9 @@ export enum MembershipPermissionsEnum {
   TRANSACTION_EXPORT = 'transactions.export',
   TRANSACTION_APPROVE = 'transactions.approve',
 
-  // Commission Validation
-  COMMISSION_VALIDATION_READ = 'commission.read',
-  COMMISSION_VALIDATION_UPDATE = 'commission.update',
-
   // Fraud Detection
   FRAUD_DETECTION_READ = 'fraud.read',
   FRAUD_DETECTION_UPDATE = 'fraud.update',
-
-  // Rule Engine
-  RULE_ENGINE_CREATE = 'rules.create',
-  RULE_ENGINE_READ = 'rules.read',
-  RULE_ENGINE_UPDATE = 'rules.update',
-  RULE_ENGINE_DELETE = 'rules.delete',
-
-  // Alert Management
-  ALERT_MANAGEMENT_CREATE = 'alerts.create',
-  ALERT_MANAGEMENT_READ = 'alerts.read',
-  ALERT_MANAGEMENT_UPDATE = 'alerts.update',
-  ALERT_MANAGEMENT_DELETE = 'alerts.delete',
-  ALERT_RESOLVE = 'alerts.resolve',
 
   // Reporting
   REPORT_GENERATE = 'reports.generate',
@@ -308,7 +291,6 @@ export const MembershipRoleEnumPermissions: Record<
   // Compliance & Risk
   [MembershipRoleEnum.RISK_MANAGER]: [
     MembershipPermissionsEnum.RISK_MONITOR,
-    MembershipPermissionsEnum.ALERT_RESOLVE,
   ],
 
   [MembershipRoleEnum.COMPLIANCE_OFFICER]: [

@@ -1,24 +1,38 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { IsArray, IsEnum, IsOptional, IsString, IsUUID } from 'class-validator';
-import { MembershipPermissionsEnum } from 'src/commons/shared/enums/tenants.enums';
-import { MembershipRoleEnum } from 'src/commons/shared/enums/tenants.enums';
+import {
+  MembershipPermissionsEnum,
+  MembershipRoleEnum,
+} from 'src/commons/shared/enums/tenants.enums';
 
+/**
+ * DTO for creating a new role under a tenant.
+ */
 export class CreateRoleDto {
-  @ApiProperty({ enum: MembershipRoleEnum })
+  @ApiProperty({
+    enum: MembershipRoleEnum,
+    example: MembershipRoleEnum.ACCOUNTANT,
+    description: 'System-defined role or custom role name',
+  })
   @IsEnum(MembershipRoleEnum)
   name: MembershipRoleEnum;
 
-  @ApiProperty({
-    example: 'Responsible for commission validation and reporting',
+  @ApiPropertyOptional({
+    example: 'Handles tenant financial records and reconciliations',
+    description: 'Short description for the role responsibilities',
   })
   @IsOptional()
   @IsString()
   description?: string;
 
-  @ApiProperty({
+  @ApiPropertyOptional({
     enum: MembershipPermissionsEnum,
     isArray: true,
-    required: false,
+    example: [
+      MembershipPermissionsEnum.REPORT_EXPORT,
+      MembershipPermissionsEnum.REPORT_GENERATE,
+    ],
+    description: 'List of permissions assigned to this role',
   })
   @IsOptional()
   @IsArray()
@@ -26,18 +40,26 @@ export class CreateRoleDto {
   permissionIds?: MembershipPermissionsEnum[] | number[];
 }
 
+/**
+ * DTO for updating an existing tenant role.
+ */
 export class UpdateRoleDto {
-  @ApiProperty({
-    example: 'Responsible for commission validation and reporting',
+  @ApiPropertyOptional({
+    example: 'Responsible for approving transactions and generating reports',
+    description: 'Updated description for the role',
   })
   @IsOptional()
   @IsString()
   description?: string;
 
-  @ApiProperty({
+  @ApiPropertyOptional({
     enum: MembershipPermissionsEnum,
     isArray: true,
-    required: false,
+    example: [
+      MembershipPermissionsEnum.SALES_MANAGE,
+      MembershipPermissionsEnum.REPORT_EXPORT,
+    ],
+    description: 'Updated list of permissions for the role',
   })
   @IsOptional()
   @IsArray()
@@ -45,12 +67,22 @@ export class UpdateRoleDto {
   permissionIds?: MembershipPermissionsEnum[] | number[];
 }
 
+/**
+ * DTO for assigning existing roles to a tenant member.
+ */
 export class AssignRoleDto {
-  @ApiProperty()
+  @ApiProperty({
+    example: '6eae8ad8-563d-4c6f-812d-7271dfc7b4a2',
+    description: 'UUID of the tenant member receiving roles',
+  })
   @IsUUID()
   memberId: string;
 
-  @ApiProperty({ type: [String] })
+  @ApiProperty({
+    type: [String],
+    example: [MembershipRoleEnum.AUDITOR, MembershipRoleEnum.ACCOUNTANT],
+    description: 'Array of role IDs or enum values to assign to the member',
+  })
   @IsArray()
   roleIds: (MembershipRoleEnum | number)[];
 }

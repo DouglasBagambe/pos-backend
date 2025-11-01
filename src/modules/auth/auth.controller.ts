@@ -47,7 +47,7 @@ import { UserService } from 'src/modules/users/services/users.service';
 import { EmailService } from 'src/notifications/email.service';
 import { JwtAuthGuard } from 'src/commons/guards/jwt-auth.guard';
 
-@Controller('auth')
+@Controller('auth', )
 export class AuthController {
   private readonly logger = new Logger(AuthController.name);
   constructor(
