@@ -34,11 +34,6 @@ export function setupSwagger(app: INestApplication) {
     explorer: true, // Enable sidebar API explorer
     customSiteTitle: 'BPOS API Docs', // Browser tab title
     useGlobalPrefix: false,
-    customCss: `
-      .topbar { background-color: #111827 !important; }
-      .swagger-ui .topbar a span { color: #facc15 !important; font-weight: 600; }
-      .opblock-summary-method { border-radius: 6px !important; }
-    `,
     swaggerOptions: {
       persistAuthorization: true, // Keep JWT between reloads
       docExpansion: 'list', // Default expansion style
