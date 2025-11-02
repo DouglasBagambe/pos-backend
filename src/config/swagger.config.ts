@@ -52,5 +52,5 @@ export function setupSwagger(app: INestApplication) {
   // - UI at: /api/docs
   // - JSON at: /api/docs-json
   // - YAML at: /api/docs-yaml
-  SwaggerModule.setup('docs', app, document, customOptions);
+  SwaggerModule.setup('', app, document, customOptions);
 }
