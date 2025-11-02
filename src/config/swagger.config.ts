@@ -29,28 +29,9 @@ export function setupSwagger(app: INestApplication) {
     .build();
 
   const document = SwaggerModule.createDocument(app, config);
-
-  const customOptions: SwaggerCustomOptions = {
-    explorer: true, // Enable sidebar API explorer
-    customSiteTitle: 'BPOS API Docs', // Browser tab title
-    swaggerOptions: {
-      persistAuthorization: true, // Keep JWT between reloads
-      docExpansion: 'list', // Default expansion style
-      deepLinking: true,
-      displayRequestDuration: true,
-      filter: true,
-      tagsSorter: 'alpha',
-      operationsSorter: 'alpha',
-      syntaxHighlight: {
-        activate: true,
-        theme: 'monokai',
-      }
+  SwaggerModule.setup('', app, document, {
+  swaggerOptions: {
+    persistAuthorization: true,
     },
-  };
-
-  // ✅ This will serve:
-  // - UI at: /api/docs
-  // - JSON at: /api/docs-json
-  // - YAML at: /api/docs-yaml
-  SwaggerModule.setup('', app, document, customOptions);
+});
 }
