@@ -33,7 +33,7 @@ export function setupSwagger(app: INestApplication) {
   const customOptions: SwaggerCustomOptions = {
     explorer: true, // Enable sidebar API explorer
     customSiteTitle: 'BPOS API Docs', // Browser tab title
-    useGlobalPrefix: true,
+    useGlobalPrefix: false,
     customCss: `
       .topbar { background-color: #111827 !important; }
       .swagger-ui .topbar a span { color: #facc15 !important; font-weight: 600; }
@@ -50,14 +50,7 @@ export function setupSwagger(app: INestApplication) {
       syntaxHighlight: {
         activate: true,
         theme: 'monokai',
-      },
-      url: '/api/docs-json',
-      urls: [
-        {
-          url: '/api/docs-json',
-          name: 'v1.0',
-        },
-      ],
+      }
     },
   };
 
@@ -65,5 +58,5 @@ export function setupSwagger(app: INestApplication) {
   // - UI at: /api/docs
   // - JSON at: /api/docs-json
   // - YAML at: /api/docs-yaml
-  SwaggerModule.setup('api', app, document, customOptions);
+  SwaggerModule.setup('api/docs', app, document, customOptions);
 }
