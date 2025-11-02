@@ -1,37 +1,44 @@
-import { INestApplication } from "@nestjs/common";
-import { DocumentBuilder, SwaggerCustomOptions, SwaggerModule } from "@nestjs/swagger";
+import { INestApplication } from '@nestjs/common';
+import {
+  DocumentBuilder,
+  SwaggerCustomOptions,
+  SwaggerModule,
+} from '@nestjs/swagger';
 
 export function setupSwagger(app: INestApplication) {
   const config = new DocumentBuilder()
-    .setTitle("BPOS API")
-    .setDescription("BPOS API with approval workflows")
-    .setVersion("1.0")
-    .addBearerAuth({ type: "http", scheme: "bearer", bearerFormat: "JWT" })
-    .addCookieAuth("access_token", {
-      type: "http",
-      in: "cookie",
-      scheme: "bearer",
+    .setTitle('BPOS API')
+    .setDescription('BPOS API with approval workflows')
+    .setVersion('1.0')
+    .addBearerAuth({ type: 'http', scheme: 'bearer', bearerFormat: 'JWT' })
+    .addCookieAuth('access_token', {
+      type: 'http',
+      in: 'cookie',
+      scheme: 'bearer',
     })
     .addApiKey(
       {
-        type: "apiKey",
-        name: "X-AppRole-Token",
-        in: "header",
+        type: 'apiKey',
+        name: 'X-AppRole-Token',
+        in: 'header',
       },
-      "AppRole"
+      'AppRole',
     )
-    .addServer(process.env.API_URL || "https://localhost:8086", "Local server")
-    .addServer("https://127.0.0.1:8086", "Local server")
+    .addServer(process.env.API_URL || 'http://localhost:8086', 'Local server')
+    .addServer('http://127.0.0.1:8086', 'Local IP')
     .build();
-  
+
   const document = SwaggerModule.createDocument(app, config);
+
   const customOptions: SwaggerCustomOptions = {
     explorer: true, // Enable sidebar API explorer
-    customSiteTitle: "BPOS API Docs", // Browser tab title
-    swaggerUrl: "/docs", // Default  endpoint
-    jsonDocumentUrl: "/docs/json", // For JSON view
-    yamlDocumentUrl: "/docs/yaml", // For YAML view (if generated)
-    useGlobalPrefix: true,
+    customSiteTitle: 'BPOS API Docs', // Browser tab title
+
+    swaggerUrl: "/api/docs",
+    jsonDocumentUrl: "/api/docs-json",
+    yamlDocumentUrl: "/api/docs-yaml",
+
+    // useGlobalPrefix: true,
     customCss: `
       .topbar { background-color: #111827 !important; }
       .swagger-ui .topbar a span { color: #facc15 !important; font-weight: 600; }
@@ -39,20 +46,22 @@ export function setupSwagger(app: INestApplication) {
     `,
     swaggerOptions: {
       persistAuthorization: true, // Keep JWT between reloads
-      docExpansion: "list", // Default expansion style
+      docExpansion: 'list', // Default expansion style
       deepLinking: true,
       displayRequestDuration: true,
       filter: true,
-      tagsSorter: "alpha",
-      operationsSorter: "alpha",
+      tagsSorter: 'alpha',
+      operationsSorter: 'alpha',
       syntaxHighlight: {
         activate: true,
-        theme: "monokai",
+        theme: 'monokai',
       },
     },
   };
 
-  // ✅ Serve UI at docs (with docs-json for OpenAPI)
-  SwaggerModule.setup("/api/docs", app, document, customOptions);
+  // ✅ This will serve:
+  // - UI at: /api/docs
+  // - JSON at: /api/docs-json
+  // - YAML at: /api/docs-yaml
+  SwaggerModule.setup('api/docs', app, document, customOptions);
 }
-
