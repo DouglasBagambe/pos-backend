@@ -51,6 +51,13 @@ export function setupSwagger(app: INestApplication) {
         activate: true,
         theme: 'monokai',
       },
+      url: '/api/docs-json',
+      urls: [
+        {
+          url: '/api/docs-json',
+          name: 'v1.0',
+        },
+      ],
     },
   };
 
@@ -58,5 +65,5 @@ export function setupSwagger(app: INestApplication) {
   // - UI at: /api/docs
   // - JSON at: /api/docs-json
   // - YAML at: /api/docs-yaml
-  SwaggerModule.setup('docs', app, document, customOptions);
+  SwaggerModule.setup('api', app, document, customOptions);
 }
