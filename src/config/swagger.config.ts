@@ -1,29 +1,33 @@
-import { INestApplication } from "@nestjs/common";
-import { DocumentBuilder, SwaggerCustomOptions, SwaggerModule } from "@nestjs/swagger";
+import { INestApplication } from '@nestjs/common';
+import {
+  DocumentBuilder,
+  SwaggerCustomOptions,
+  SwaggerModule,
+} from '@nestjs/swagger';
 
 export function setupSwagger(app: INestApplication) {
   const config = new DocumentBuilder()
-    .setTitle("BPOS API")
-    .setDescription("BPOS API with approval workflows")
-    .setVersion("1.0")
-    .addBearerAuth({ type: "http", scheme: "bearer", bearerFormat: "JWT" })
-    .addCookieAuth("access_token", {
-      type: "http",
-      in: "cookie",
-      scheme: "bearer",
+    .setTitle('BPOS API')
+    .setDescription('BPOS API Documentation')
+    .setVersion('1.0')
+    .addBearerAuth({ type: 'http', scheme: 'bearer', bearerFormat: 'JWT' })
+    .addCookieAuth('access_token', {
+      type: 'http',
+      in: 'cookie',
+      scheme: 'bearer',
     })
     .addApiKey(
       {
-        type: "apiKey",
-        name: "X-AppRole-Token",
-        in: "header",
+        type: 'apiKey',
+        name: 'X-AppRole-Token',
+        in: 'header',
       },
-      "AppRole"
+      'AppRole',
     )
-    .addServer(process.env.API_URL || "https://localhost:8086", "Local server")
-    .addServer("https://127.0.0.1:8086", "Local server")
+    .addServer(process.env.API_URL || 'http://localhost:8086', 'Local server')
+    .addServer('http://127.0.0.1:8086', 'Local IP')
     .build();
-  
+
   const document = SwaggerModule.createDocument(app, config);
   const customOptions: SwaggerCustomOptions = {
     explorer: true, // Enable sidebar API explorer
@@ -55,4 +59,3 @@ export function setupSwagger(app: INestApplication) {
   // ✅ Serve UI at docs (with docs-json for OpenAPI)
   SwaggerModule.setup("docs", app, document, customOptions);
 }
-
