@@ -8,7 +8,7 @@ import {
 export function setupSwagger(app: INestApplication) {
   const config = new DocumentBuilder()
     .setTitle('BPOS API')
-    .setDescription('BPOS API with approval workflows')
+    .setDescription('BPOS API Documentation')
     .setVersion('1.0')
     .addBearerAuth({ type: 'http', scheme: 'bearer', bearerFormat: 'JWT' })
     .addCookieAuth('access_token', {
@@ -33,12 +33,7 @@ export function setupSwagger(app: INestApplication) {
   const customOptions: SwaggerCustomOptions = {
     explorer: true, // Enable sidebar API explorer
     customSiteTitle: 'BPOS API Docs', // Browser tab title
-
-    swaggerUrl: "/api/docs",
-    jsonDocumentUrl: "/api/docs-json",
-    yamlDocumentUrl: "/api/docs-yaml",
-
-    // useGlobalPrefix: true,
+    useGlobalPrefix: true,
     customCss: `
       .topbar { background-color: #111827 !important; }
       .swagger-ui .topbar a span { color: #facc15 !important; font-weight: 600; }
@@ -63,5 +58,5 @@ export function setupSwagger(app: INestApplication) {
   // - UI at: /api/docs
   // - JSON at: /api/docs-json
   // - YAML at: /api/docs-yaml
-  SwaggerModule.setup('api/docs', app, document, customOptions);
+  SwaggerModule.setup('docs', app, document, customOptions);
 }
