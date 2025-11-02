@@ -33,7 +33,6 @@ export function setupSwagger(app: INestApplication) {
   const customOptions: SwaggerCustomOptions = {
     explorer: true, // Enable sidebar API explorer
     customSiteTitle: 'BPOS API Docs', // Browser tab title
-    useGlobalPrefix: true,
     swaggerOptions: {
       persistAuthorization: true, // Keep JWT between reloads
       docExpansion: 'list', // Default expansion style
