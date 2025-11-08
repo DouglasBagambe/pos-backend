@@ -80,6 +80,17 @@ async function bootstrap() {
         forbidUnknownValues: true,
       }),
     );
+
+    app.getHttpAdapter().get("/", (req, res) => {
+    // return server is healthy
+    res.status(200).send("API is healthy");
+    });
+
+    // redirect '/api' to api/docs
+    app.getHttpAdapter().get("/api", (req, res) => {
+      res.redirect("/api/docs");
+    });
+
     app.useGlobalInterceptors(new ResponseInterceptor());
     app.useGlobalFilters(new HttpExceptionFilter());
     app.useLogger(["error", "warn", "log", "debug", "verbose"]);
