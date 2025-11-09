@@ -43,6 +43,7 @@ export class AuditService implements OnModuleInit {
     mfaVerified?: boolean;
     success?: boolean;
     metadata?: any;
+    attemptId?: number;
   }): Promise<AuditLog> {
     // Always get the latest hash from DB to avoid race conditions
     const [last] = await this.auditRepository.find({
@@ -89,6 +90,7 @@ export class AuditService implements OnModuleInit {
     ipAddress: string;
     tenantId?: string;
     reason?: string;
+    attemptId?: number;
   }): Promise<void> {
     await this.log({
       tenantId: data.tenantId,
@@ -101,6 +103,7 @@ export class AuditService implements OnModuleInit {
       resourceId: data.username,
       success: data.success,
       reason: data.reason,
+      attemptId: data.attemptId,
     });
   }
 

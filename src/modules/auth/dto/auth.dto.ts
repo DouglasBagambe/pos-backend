@@ -10,6 +10,7 @@ import {
   IsBoolean,
 } from 'class-validator';
 import { OtpMethod } from 'src/commons/shared/enums/user.enums';
+import { UserResponseDto } from 'src/modules/users/dto/user.dto';
 
 /**
  * Basic login DTO using email + password.
@@ -287,4 +288,26 @@ export class ResetPasswordNewDto {
       'Password must contain uppercase, lowercase, number and special character',
   })
   newPassword: string;
+}
+
+export class LoginUserResponseDto {
+  @ApiProperty({ example: true, description: 'Indicates if OTP is required' })
+  requiresOtp: boolean;
+
+  @ApiProperty({ example: true, description: 'Indicates if TOTP is required' })
+  requiresTotp: boolean;
+
+  @ApiPropertyOptional({ description: 'JWT access and refresh tokens' })
+  tokens?: {
+    accessToken: string;
+    refreshToken: string;
+    accessTokenExpires: Date;
+    refreshTokenExpires: Date;
+  };
+
+  @ApiProperty({ example: true, description: 'Indicates if login was successful' })
+  success: boolean;
+
+  @ApiPropertyOptional({ description: 'User details' })
+  user?: UserResponseDto;
 }

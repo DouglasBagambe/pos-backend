@@ -9,9 +9,17 @@ import { FindOperator, Repository } from 'typeorm';
 import { JwtService } from '@nestjs/jwt';
 import * as speakeasy from 'speakeasy';
 import { v4 as uuidv4 } from 'uuid';
-import { UserStatus } from 'src/commons/shared/enums/user.enums';
+import { AuthProvider, UserRole, UserStatus } from 'src/commons/shared/enums/user.enums';
 import { User } from 'src/modules/users/entities/user.entity';
 import { UserSession } from 'src/modules/users/entities/user-session.entity';
+import {FastifyRequest} from 'fastify';
+import { OtpService } from './otp.service';
+import { LoginAttemptService } from './login-attempt.service';
+import { UserResponseDto } from 'src/modules/users/dto/user.dto';
+import { plainToInstance } from 'class-transformer';
+import { RedisService } from 'src/redis/redis.service';
+import { LoginUserResponseDto } from '../dto/auth.dto';
+import { FastifyReply } from 'fastify';
 
 export interface JwtPayload {
   jti?: string | FindOperator<string>;
@@ -39,12 +47,69 @@ export class AuthService {
     @InjectRepository(UserSession)
     private readonly sessionRepository: Repository<UserSession>,
     private readonly jwtService: JwtService,
+    private readonly otpService: OtpService,
+    private readonly loginAttemptService: LoginAttemptService,
+    private readonly redisService: RedisService,
   ) {}
+
+  async login(
+    user: User,
+    req: FastifyRequest,
+    authProvider: AuthProvider,
+    reply: FastifyReply,
+  ): Promise<LoginUserResponseDto> {
+    // Step 6: Password is correct - check if 2FA is required
+    const requiresOtp = user.otpEnabled;
+    const requiresTotp = user.totpEnabled;
+    const loginAttemptPayload = {
+      username: user.email,
+      ip: req.ip,
+      userAgent: req.headers['user-agent'] || '',
+      userId: user.id,
+      authProvider,
+      status: 'pending',
+    };
+    if (requiresOtp || requiresTotp) {
+      // Send OTP if enabled
+      if (requiresOtp) {
+  
+          await this.otpService.generateAndSendOtp(user.id, user.otpMethod);
+      }
+      
+      const result: LoginUserResponseDto={ requiresOtp, requiresTotp, success: true };
+      const tokens = await this.createSessionTokens(user, req.ip, req.headers['user-agent'] || '');
+     if(!requiresTotp || !requiresOtp){
+      loginAttemptPayload.status = 'successful';
+      // add tokens to result
+      const userData = plainToInstance(UserResponseDto, user, { excludeExtraneousValues: true });
+      Object.assign(result, { 
+        tokens,
+        user: userData
+       });
+       // set cookies
+        reply.setCookie('accessToken', tokens.accessToken, {
+          httpOnly: true,
+          secure: true,
+          sameSite: 'strict',
+          maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
+        });
+        reply.setCookie('refreshToken', tokens.refreshToken, {
+          httpOnly: true,
+          secure: true,
+          sameSite: 'strict',
+          maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
+        });
+     }
+     this.loginAttemptService.handleLoginSuccess(loginAttemptPayload);
+    
+      return result;
+    }
+  }
 
   async validateUser(
     email: string,
     externalId: string,
-    provider: string,
+    provider: AuthProvider,
   ): Promise<User> {
     let user = await this.userRepository.findOne({
       where: { email, authProvider: provider },
@@ -67,7 +132,7 @@ export class AuthService {
     return user;
   }
 
-  async createTokens(
+  async createSessionTokens(
     user: User,
     ipAddress: string,
     userAgent?: string,
@@ -77,9 +142,10 @@ export class AuthService {
     const refreshTokenJti = uuidv4();
 
     // Get user roles from tenant memberships
-    const roles = await this.getUserRoles(user.id);
+    const roles = user.roles;
 
     const accessPayload: JwtPayload = {
+      jti: accessTokenJti,
       sub: user.id,
       email: user.email,
       roles,
@@ -88,6 +154,7 @@ export class AuthService {
     };
 
     const refreshPayload: JwtPayload = {
+      jti: refreshTokenJti,
       sub: user.id,
       email: user.email,
       roles,
@@ -125,6 +192,9 @@ export class AuthService {
       lastLoginAt: new Date(),
       lastLoginIp: ipAddress,
     });
+
+    // add session to redis cache, with expiry matching the refresh token
+    this.redisService.set(`session:${sessionId}`, session, 7 * 24 * 60 * 60); // 7 days in seconds 
 
     return {
       accessToken,
@@ -166,7 +236,7 @@ export class AuthService {
       await this.revokeSession(session.id);
 
       // Create new token pair
-      return this.createTokens(user, ipAddress);
+      return this.createSessionTokens(user, ipAddress);
     } catch (error) {
       throw new UnauthorizedException('Invalid refresh token');
     }
@@ -249,10 +319,45 @@ export class AuthService {
     });
   }
 
-  private async getUserRoles(userId: string): Promise<string[]> {
-    // Query tenant memberships to determine roles
-    // This would join with tenant_members table
-    // For now, return basic role
-    return ['member'];
+  async generateTokens(userId: string) {
+    const payload = { sub: userId };
+
+    const accessToken = this.jwtService.sign(payload, { expiresIn: '15m' });
+    const refreshToken = this.jwtService.sign(payload, { expiresIn: '7d' });
+
+    return {
+      access_token: accessToken,
+      refresh_token: refreshToken,
+    };
+  }
+
+  async decodeToken(token: string): Promise<JwtPayload> {
+    return this.jwtService.decode(token) as JwtPayload;
+  }
+
+  async validateToken(token: string): Promise<JwtPayload> {
+    try {
+      return this.jwtService.verify<JwtPayload>(token);
+    } catch (error) {
+      throw new UnauthorizedException('Invalid token');
+    }
+  }
+
+
+ async getTenantRoles(userId: string, tenantId:string): Promise<string[]> {
+    const user = await this.userRepository.findOne({
+      where: { id: userId, memberships: { tenantId } },
+      relations: ['memberships'],
+    });
+    if (!user) {
+      return [];
+    }
+
+    if (user.roles && user.roles.includes(UserRole.MEMBER)|| user.roles.includes(UserRole.OWNER)) {
+    // return membership roles
+    const roles = user.memberships?.map(membership => membership.roles.map(role => role.name.toString())).flat();
+    return roles || [];
+    }
+    return user.roles;
   }
 }

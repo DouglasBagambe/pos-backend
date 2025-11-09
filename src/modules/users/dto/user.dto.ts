@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { Type } from 'class-transformer';
+import { Expose, Transform, Type } from 'class-transformer';
 import {
   IsString,
   IsEmail,
@@ -80,7 +80,7 @@ export class CreateUserDto {
   })
   @IsEnum(AuthProvider)
   @IsOptional()
-  authProvider?: string;
+  authProvider?: AuthProvider;
 
   @ApiPropertyOptional({
     example: 'user-uuid',
@@ -551,49 +551,66 @@ export class UserTenantDto {
 }
 
 export class UserResponseDto {
+  @Expose()
   @ApiProperty({ example: 'uuid' })
   id: string;
 
+  @Expose()
   @ApiProperty({ example: 'john.doe@company.com' })
   email: string;
 
+  @Expose()
   @ApiProperty({ example: 'John' })
   firstname: string;
 
+  @Expose()
   @ApiProperty({ example: 'Doe' })
   lastname: string;
 
+  @Expose()
+  @Transform(({ obj }) => `${obj.firstname} ${obj.lastname}`)
+  fullName: string;
+
+  @Expose()
   @ApiPropertyOptional({ example: 'johndoe' })
   username?: string;
 
   @ApiPropertyOptional({ example: '+256700000000' })
+  @Expose()
   phoneNumber?: string;
 
   @ApiProperty({ enum: UserStatus, example: 'active' })
+  @Expose()
   status: UserStatus;
 
-  @ApiProperty({ enum: AuthProvider, example: 'local' })
+  @ApiProperty({ enum: AuthProvider, example: AuthProvider.LOCAL })
+  @Expose()
   authProvider: string;
 
   @ApiProperty({ example: false })
+  @Expose()
   isLocked: boolean;
 
   @ApiProperty({ example: false })
   isOnline: boolean;
 
   @ApiPropertyOptional({ example: '2025-10-30T10:00:00Z' })
+  @Expose()
   lastLoginAt?: Date;
 
   @ApiProperty({ example: '2025-01-15T10:00:00Z' })
+  @Expose()
   createdAt: Date;
 
   @ApiProperty({ example: '2025-10-31T10:00:00Z' })
   updatedAt: Date;
 
   @ApiPropertyOptional({ type: [UserTenantDto] })
+  @Expose()
   tenants?: UserTenantDto[];
 
   @ApiPropertyOptional({ type: [String], example: ['ADMIN', 'MANAGER'] })
+  @Expose()
   roles?: string[];
 }
 

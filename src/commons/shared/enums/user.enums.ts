@@ -1,17 +1,17 @@
 export enum UserStatus {
-  PENDING = "pending", // Awaiting admin approval
-  APPROVED = "approved", // Approved but not yet activated
-  ACTIVE = "active", // Active and can login
-  SUSPENDED = "suspended", // Temporarily suspended
-  LOCKED = "locked", // Locked due to failed login attempts
-  INACTIVE = "inactive", // Deactivated
+  PENDING = 'pending', // Awaiting admin approval
+  APPROVED = 'approved', // Approved but not yet activated
+  ACTIVE = 'active', // Active and can login
+  SUSPENDED = 'suspended', // Temporarily suspended
+  LOCKED = 'locked', // Locked due to failed login attempts
+  INACTIVE = 'inactive', // Deactivated
 }
 
 export enum AuthProvider {
-  LOCAL = "local", // Email/password
-  MTN_AD = "mtn-ad", // MTN Active Directory
-  MICROSOFT = "microsoft", // Microsoft SSO
-  GOOGLE = "google", // Google SSO
+  LOCAL = 'local', // Email/password
+  ACTIVE_DIRECTORY = 'active-directory', // Active Directory
+  MICROSOFT = 'microsoft', // Microsoft SSO
+  GOOGLE = 'google', // Google SSO
 }
 
 export enum UserRole {
@@ -23,23 +23,20 @@ export enum UserRole {
 }
 
 export enum ActorType {
-  USER = "user",
-  APP = "app",
-  SYSTEM = "system",
+  USER = 'user',
+  APP = 'app',
+  SYSTEM = 'system',
 }
 
 export enum MfaMethod {
-  TOTP = "totp", // Time-based One-Time Password
-  PUSH = "push", // Push notification
-  FIDO2 = "fido2", // FIDO2/WebAuthn
+  TOTP = 'totp', // Time-based One-Time Password
+  PUSH = 'push', // Push notification
+  FIDO2 = 'fido2', // FIDO2/WebAuthn
 }
 
 export enum OtpMethod {
-  EMAIL = "email",
-  SMS = "sms",
-  TOTP = "totp",
-  HARDWARE = "hardware",
+  EMAIL = 'email',
+  SMS = 'sms',
+  TOTP = 'totp',
+  HARDWARE = 'hardware',
 }
-
-
-

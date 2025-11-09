@@ -10,7 +10,6 @@ import { AuthController } from './auth.controller';
 // Services
 import { PasswordAuthService } from './services/password-auth.service';
 import { LocalActiveDirectoryService } from './services/active-directory.service';
-import { SSOService } from './services/sso.service';
 import { OtpService } from './services/otp.service';
 import { TotpService } from './services/totp.service';
 import { LocationService } from './services/location.service';
@@ -30,7 +29,9 @@ import { UserSession } from 'src/modules/users/entities/user-session.entity';
 import { LoginAttempt } from 'src/modules/users/entities/login-attempt.entity';
 import { NotificationsModule } from 'src/notifications/notifications.module';
 import { TenantsModule } from 'src/modules/tenants/tenant.module';
-import { RedisModule } from 'src/redis/redis.module';
+import { MicrosoftStrategy } from './strategies/microsoft.strategy';
+import { GoogleStrategy } from './strategies/google.strategy';
+import { AuthService } from './services/auth.service';
 
 @Module({
   imports: [
@@ -53,9 +54,9 @@ import { RedisModule } from 'src/redis/redis.module';
   controllers: [AuthController],
   providers: [
     // Authentication Services
+    AuthService,
     PasswordAuthService,
     LocalActiveDirectoryService,
-    SSOService,
     // 2FA Services
     OtpService,
     TotpService,
@@ -71,16 +72,9 @@ import { RedisModule } from 'src/redis/redis.module';
     // Strategies
     JwtStrategy,
     ApiRoleStrategy,
+    MicrosoftStrategy,
+    GoogleStrategy,
   ],
-  exports: [
-    PasswordAuthService,
-    LocalActiveDirectoryService,
-    SSOService,
-    OtpService,
-    TotpService,
-    ActivationService,
-    PasswordResetService,
-    JwtModule,
-  ],
+  exports: [AuthService],
 })
 export class AuthModule {}

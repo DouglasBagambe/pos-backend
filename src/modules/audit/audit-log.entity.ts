@@ -5,7 +5,10 @@ import {
   Column,
   CreateDateColumn,
   Index,
+  ManyToOne,
+  JoinColumn,
 } from 'typeorm';
+import { User } from '../users/entities/user.entity';
 
 @Entity('audit_logs')
 // 🔹 single-field indexes (for fast filtering)
@@ -23,6 +26,9 @@ export class AuditLog {
   @Column({ type: 'bigint', generated: 'increment' })
   @Index() // helps with sequential verification
   sequence: number;
+
+  @Column({ name: 'attempt_id', nullable: true })
+  attemptId?: number;
 
   @Column({ name: 'tenant_id', type: 'uuid', nullable: true })
   tenantId?: string;
@@ -92,4 +98,9 @@ export class AuditLog {
 
   @CreateDateColumn({ type: 'timestamptz' })
   timestamp: Date;
+
+  @ManyToOne(() => User, { nullable: true })
+  @JoinColumn({ name: 'actor_id' })
+  @Index()
+  actor: User;
 }

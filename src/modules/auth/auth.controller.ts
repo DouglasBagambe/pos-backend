@@ -12,11 +12,11 @@ import {
   BadRequestException,
   Headers,
   Logger,
+  HttpException,
 } from '@nestjs/common';
-import { Request, Response } from 'express';
+import { FastifyRequest, FastifyReply } from 'fastify';
 import { PasswordAuthService } from './services/password-auth.service';
 import { LocalActiveDirectoryService } from './services/active-directory.service';
-import { SSOService } from './services/sso.service';
 import { OtpService } from './services/otp.service';
 import { TotpService } from './services/totp.service';
 import { ActivationService } from './services/activation.service';
@@ -42,18 +42,24 @@ import {
   ResetPasswordNewDto,
   UnifiedLoginDto,
 } from './dto/auth.dto';
-import { OtpMethod } from 'src/commons/shared/enums/user.enums';
+import { AuthProvider, OtpMethod } from 'src/commons/shared/enums/user.enums';
 import { UserService } from 'src/modules/users/services/users.service';
 import { EmailService } from 'src/notifications/email.service';
 import { JwtAuthGuard } from 'src/commons/guards/jwt-auth.guard';
+import { Public } from 'src/commons/decorators/public.decorator';
+import { ApiBody, ApiOperation, ApiResponse } from '@nestjs/swagger';
+import { LoginAttemptService } from './services/login-attempt.service';
+import { AuthService } from './services/auth.service';
+import { GoogleAuthGuard } from 'src/commons/guards/auth.google.guard';
+import { MicrosoftAuthGuard } from 'src/commons/guards/auth.microsoft.guard';
 
-@Controller('auth', )
+@Controller('auth')
 export class AuthController {
   private readonly logger = new Logger(AuthController.name);
   constructor(
+    private readonly authService: AuthService,
     private readonly passwordAuthService: PasswordAuthService,
     private readonly mtnAdService: LocalActiveDirectoryService,
-    private readonly ssoService: SSOService,
     private readonly otpService: OtpService,
     private readonly totpService: TotpService,
     private readonly activationService: ActivationService,
@@ -61,8 +67,291 @@ export class AuthController {
     private readonly jwtService: JwtService,
     private readonly userService: UserService,
     private readonly emailService: EmailService,
+    private readonly loginAttemptService: LoginAttemptService,
   ) {}
 
+  /**
+   * Unified Login - Routes to AD or Local based on user authProvider settings
+   * POST /auth/login
+   *
+   * Rules:
+   * - If user.authProvider = ACTIVE_DIRECTORY -> goes AD Auth
+   * - If user.authProvider = LOCAL -> goes Local Password Auth
+   * - Otherwise -> Local Password Auth
+   */
+  @ApiOperation({ summary: 'Unified Login -AD or Local Password' })
+  @ApiResponse({ status: 200, description: 'User logged in successfully.' })
+  @ApiResponse({ status: 401, description: 'Unauthorized.' })
+  @Post('login')
+  @Public()
+  @HttpCode(HttpStatus.OK)
+  async login(@Body() loginDto: UnifiedLoginDto, @Req() req: FastifyRequest, @Res() res: FastifyReply) {
+    try {
+      const ip = this.getClientIp(req);
+      const userAgent = req.headers['user-agent'] || 'unknown';
+      let isAuthenticated: Boolean = false;
+      const user = await this.userService.findAuthUser(loginDto.username);
+      // Find local user
+      if (!user) {
+        await this.loginAttemptService.handleLoginFailure({
+          username: loginDto.username,
+          ip,
+          userAgent,
+          message: 'User not found',
+        });
+        throw new HttpException('User not found', HttpStatus.NOT_FOUND);
+      }
+
+      // Step 2: Check account status
+      if (!user.canLogin()) {
+        await this.loginAttemptService.handleLoginFailure({
+          username: loginDto.username,
+          ip,
+          userAgent,
+          message: `Account status: ${user.status}`,
+        });
+
+        if (user.isLocked && user.lockedUntil) {
+          const minutesLeft = Math.ceil(
+            (user.lockedUntil.getTime() - Date.now()) / 60000,
+          );
+          throw new HttpException(
+            `Account is locked. Try again in ${minutesLeft} minutes.`,
+            HttpStatus.UNAUTHORIZED,
+          );
+        }
+
+        throw new HttpException(
+          `Account is ${user.status.toLowerCase()}. Contact your administrator.`,
+          HttpStatus.UNAUTHORIZED,
+        );
+      }
+      if (user.authProvider === AuthProvider.ACTIVE_DIRECTORY) {
+        isAuthenticated = await this.mtnAdService.initiateLogin(user, {
+          username: loginDto.username,
+          password: loginDto.password,
+          ip,
+          userAgent,
+          authProvider: AuthProvider.ACTIVE_DIRECTORY,
+        });
+      } else if (user.authProvider === AuthProvider.LOCAL) {
+        isAuthenticated = await this.passwordAuthService.initiateLogin(user, {
+          username: loginDto.username,
+          password: loginDto.password,
+          ip,
+          userAgent,
+          authProvider: AuthProvider.LOCAL,
+        });
+      }
+
+      if (!isAuthenticated) {
+        throw new HttpException(
+          'Authentication failed, please check your credentials',
+          HttpStatus.UNAUTHORIZED,
+        );
+      }
+
+      const result = await this.authService.login(user, req, user.authProvider, res);
+      return result;
+    } catch (error) {
+      this.logger.error(
+        `Login error for ${loginDto.username}: ${error.message}`,
+      );
+      throw error;
+    }
+  }
+
+  @ApiOperation({
+    description:
+      'Initiates Google OAuth2 Login by redirecting to the Google consent screen.',
+    summary: 'Initiate Google OAuth2 Login',
+  })
+  @ApiBody({
+    description: 'Redirects to Google OAuth2 consent screen.',
+    schema: {
+      type: 'object',
+      properties: {
+        redirectUri: {
+          type: 'string',
+          example: 'http://localhost:3000/auth/google/callback',
+        },
+      },
+    },
+  })
+  @ApiResponse({
+    status: 302,
+    description: 'Redirect to Google OAuth2 consent screen.',
+    headers: {
+      Location: {
+        description: 'URL to redirect the user to Google OAuth2 consent screen',
+        schema: { type: 'string' },
+      },
+    },
+  })
+  @Public()
+  @Get('google')
+  @UseGuards(GoogleAuthGuard)
+  async googleAuth(@Req() req: Request) {
+    // Initiates Google OAuth flow
+  }
+  @Public()
+  @Get('google/callback')
+  @UseGuards(GoogleAuthGuard)
+  async googleAuthRedirect(
+    @Req() req: FastifyRequest,
+    @Res() res: FastifyReply,
+  ) {
+    try {
+      const { user } = req;
+      const ip = this.getClientIp(req);
+      const userAgent = req.headers['user-agent'] || 'unknown';
+
+      // check if user exists
+      if (!user) {
+        throw new UnauthorizedException('Google authentication failed');
+      }
+      const existingUser = await this.userService.findAuthUser(user['email']);
+      // Find local user
+      if (!existingUser) {
+        await this.loginAttemptService.handleLoginFailure({
+          username: user.email,
+          ip,
+          userAgent,
+          message: `User: ${user.email} not found`,
+        });
+        throw new HttpException(
+          `User: ${user.email} not found`,
+          HttpStatus.NOT_FOUND,
+        );
+      }
+
+      // Step 2: Check account status
+      if (!existingUser.canLogin()) {
+        await this.loginAttemptService.handleLoginFailure({
+          username: existingUser.username,
+          ip,
+          userAgent,
+          message: `Account status: ${user.status}`,
+        });
+
+        if (user.isLocked && user.lockedUntil) {
+          const minutesLeft = Math.ceil(
+            (user.lockedUntil.getTime() - Date.now()) / 60000,
+          );
+          throw new HttpException(
+            `Account is locked. Try again in ${minutesLeft} minutes.`,
+            HttpStatus.UNAUTHORIZED,
+          );
+        }
+
+        throw new HttpException(
+          `Account is ${user.status.toLowerCase()}. Contact your administrator.`,
+          HttpStatus.UNAUTHORIZED,
+        );
+      }
+      // Handle the Google user data
+      const result = await this.authService.login(
+        existingUser,
+        req,
+        AuthProvider.GOOGLE,
+        res
+      );
+
+      // Redirect to frontend with token
+      if (result?.tokens?.accessToken) {
+        return res.redirect(
+          `${process.env.FRONTEND_URL}/auth/success?token=${result.tokens.accessToken}`,
+        );
+      }
+      return result;
+    } catch (error) {
+      return res.redirect(
+        `${process.env.FRONTEND_URL}/auth/failure?error=${error.message}`,
+      );
+    }
+  }
+
+  // Microsoft OAuth
+  @Public()
+  @Get('microsoft')
+  @UseGuards(MicrosoftAuthGuard)
+  async microsoftAuth(@Req() req: FastifyRequest) {
+    // Initiates Microsoft OAuth flow
+  }
+
+  @Public()
+  @Get('microsoft/callback')
+  @UseGuards(MicrosoftAuthGuard)
+  async microsoftAuthRedirect(@Req() req: FastifyRequest, @Res() res: FastifyReply) {
+    try {
+      const { user } = req;
+      const ip = this.getClientIp(req);
+      const userAgent = req.headers['user-agent'] || 'unknown';
+
+      // check if user exists
+      if (!user) {
+        throw new UnauthorizedException('Google authentication failed');
+      }
+      const existingUser = await this.userService.findAuthUser(user['email']);
+      // Find local user
+      if (!existingUser) {
+        await this.loginAttemptService.handleLoginFailure({
+          username: user.email,
+          ip,
+          userAgent,
+          message: `User: ${user.email} not found for Microsoft OAuth`,
+        });
+        throw new HttpException(
+          `User: ${user.email} not found`,
+          HttpStatus.NOT_FOUND,
+        );
+      }
+
+      // Step 2: Check account status
+      if (!existingUser.canLogin()) {
+        await this.loginAttemptService.handleLoginFailure({
+          username: existingUser.username,
+          ip,
+          userAgent,
+          message: `Account status: ${user.status}`,
+        });
+
+        if (user.isLocked && user.lockedUntil) {
+          const minutesLeft = Math.ceil(
+            (user.lockedUntil.getTime() - Date.now()) / 60000,
+          );
+          throw new HttpException(
+            `Account is locked. Try again in ${minutesLeft} minutes.`,
+            HttpStatus.UNAUTHORIZED,
+          );
+        }
+
+        throw new HttpException(
+          `Account is ${user.status.toLowerCase()}. Contact your administrator.`,
+          HttpStatus.UNAUTHORIZED,
+        );
+      }
+      // Handle the Google user data
+      const result = await this.authService.login(
+        existingUser,
+        req,
+        AuthProvider.MICROSOFT,
+        res
+      );
+
+      // Redirect to frontend with token
+      if (result?.tokens?.accessToken) {
+        return res.redirect(
+          `${process.env.FRONTEND_URL}/auth/success?token=${result.tokens.accessToken}`,
+        );
+      }
+      return result;
+    } catch (error) {
+      return res.redirect(
+        `${process.env.FRONTEND_URL}/auth/failure?error=${error.message}`,
+      );
+    }
+  }
   /**
    * Send OTP for account activation
    * POST /auth/activate/send-otp
@@ -71,7 +360,7 @@ export class AuthController {
   @HttpCode(HttpStatus.OK)
   async sendActivationOTP(
     @Body() dto: SendActivationOTPDto,
-    @Req() req: Request,
+    @Req() req: FastifyRequest,
   ) {
     const ip = this.getClientIp(req);
 
@@ -95,7 +384,7 @@ export class AuthController {
   @HttpCode(HttpStatus.OK)
   async verifyActivationOTP(
     @Body() dto: VerifyActivationOTPDto,
-    @Req() req: Request,
+    @Req() req: FastifyRequest,
   ) {
     const ip = this.getClientIp(req);
 
@@ -120,7 +409,7 @@ export class AuthController {
   async activateAccount(
     @Body() dto: ActivateAccountDto,
     @Headers('authorization') authHeader: string,
-    @Req() req: Request,
+    @Req() req: FastifyRequest,
   ) {
     const ip = this.getClientIp(req);
 
@@ -148,10 +437,11 @@ export class AuthController {
    * POST /auth/password-reset/send-otp
    */
   @Post('password-reset/send-otp')
+  @Public()
   @HttpCode(HttpStatus.OK)
   async sendPasswordResetOTP(
     @Body() dto: SendPasswordResetOTPDto,
-    @Req() req: Request,
+    @Req() req: FastifyRequest,
   ) {
     const ip = this.getClientIp(req);
 
@@ -175,7 +465,7 @@ export class AuthController {
   @HttpCode(HttpStatus.OK)
   async verifyPasswordResetOTP(
     @Body() dto: VerifyPasswordResetOTPDto,
-    @Req() req: Request,
+    @Req() req: FastifyRequest,
   ) {
     const ip = this.getClientIp(req);
 
@@ -200,7 +490,7 @@ export class AuthController {
   async resetPasswordComplete(
     @Body() dto: ResetPasswordNewDto,
     @Headers('authorization') authHeader: string,
-    @Req() req: Request,
+    @Req() req: FastifyRequest,
   ) {
     const ip = this.getClientIp(req);
 
@@ -256,130 +546,6 @@ export class AuthController {
   }
 
   /**
-   * Unified Login - Routes to MTN AD or Local based on username
-   * POST /auth/login
-   *
-   * Rules:
-   * - If username ends with @mtn.com -> MTN AD
-   * - If username has no @ (username only) -> MTN AD
-   * - Otherwise -> Local Password Auth
-   */
-  @Post('login/password')
-  @HttpCode(HttpStatus.OK)
-  async login(@Body() loginDto: UnifiedLoginDto, @Req() req: Request) {
-    const ip = this.getClientIp(req);
-    const userAgent = req.headers['user-agent'] || 'unknown';
-
-    // Determine authentication method based on username
-    const isMtnUser = this.isMtnIdentifier(loginDto.username);
-
-    let result: {
-      requiresOtp: boolean;
-      requiresTotp: boolean;
-      userId?: string;
-    };
-
-    // Route to appropriate authentication service
-    if (isMtnUser) {
-      // MTN AD Authentication
-      this.logger.log(`MTN AD authentication for: ${loginDto.username}`);
-      result = await this.mtnAdService.initiateLogin(
-        loginDto.username,
-        loginDto.password,
-        ip,
-        userAgent,
-      );
-    } else {
-      // Local Password Authentication
-      this.logger.log(`Local authentication for: ${loginDto.username}`);
-      result = await this.passwordAuthService.initiateLogin(
-        loginDto.username,
-        loginDto.password,
-        ip,
-        userAgent,
-      );
-
-      // Check password expiration for local users only
-      if (result.userId) {
-        const requiresReset =
-          await this.passwordResetService.checkPasswordExpiration(
-            result.userId,
-          );
-
-        if (requiresReset) {
-          return {
-            success: true,
-            requiresPasswordReset: true,
-            userId: result.userId,
-            authMethod: 'local',
-            message: 'Your password has expired. Please reset it to continue.',
-          };
-        }
-      }
-    }
-
-    // Handle 2FA requirement
-    if (result.requiresOtp || result.requiresTotp) {
-      return {
-        success: true,
-        requires2FA: true,
-        requiresOtp: result.requiresOtp,
-        requiresTotp: result.requiresTotp,
-        userId: result.userId,
-        authMethod: isMtnUser ? 'mtn-ad' : 'local',
-        message: result.requiresOtp
-          ? 'OTP sent to your email/phone'
-          : 'Enter code from your authenticator app',
-      };
-    }
-
-    // Complete login (no 2FA required)
-    const authService = isMtnUser
-      ? this.mtnAdService
-      : this.passwordAuthService;
-
-    const user = await authService.completeLogin(
-      result.userId!,
-      undefined,
-      undefined,
-      ip,
-      userAgent,
-    );
-
-    const tokens = await this.generateTokens(user.id);
-
-    return {
-      success: true,
-      user: this.sanitizeUser(user),
-      authMethod: isMtnUser ? 'mtn-ad' : 'local',
-      ...tokens,
-    };
-  }
-
-  /**
-   * Determine if username should use MTN AD authentication
-   *
-   * @param username - Username or email
-   * @returns true if should use MTN AD, false for local auth
-   */
-  private isMtnIdentifier(username: string): boolean {
-    // Remove whitespace
-    const cleanIdentifier = username.trim().toLowerCase();
-
-    // Check if it ends with @mtn.com
-    if (cleanIdentifier.endsWith('@mtn.com')) {
-      return true;
-    }
-
-    // Check if it's not an email (no @ symbol) - treat as username
-    if (!cleanIdentifier.includes('@')) {
-      return true;
-    }
-
-    // Otherwise, it's a regular email for local auth
-    return false;
-  }
-  /**
    * Verify OTP/TOTP and complete login
    * POST /auth/verify-2fa
    */
@@ -387,7 +553,7 @@ export class AuthController {
   @HttpCode(HttpStatus.OK)
   async verify2FA(
     @Body() verifyDto: VerifyOtpDto | VerifyTotpDto,
-    @Req() req: Request,
+    @Req() req: FastifyRequest,
   ) {
     const ip = this.getClientIp(req);
     const userAgent = req.headers['user-agent'] || 'unknown';
@@ -396,12 +562,11 @@ export class AuthController {
 
     // Determine which service to use based on what the user has enabled
     let completeLoginService;
-    if (user.authProvider === 'mtn-ad') {
+    if (user.authProvider === AuthProvider.ACTIVE_DIRECTORY) {
       completeLoginService = this.mtnAdService;
     } else if (user.authProvider === 'local') {
       completeLoginService = this.passwordAuthService;
     } else {
-      completeLoginService = this.ssoService;
     }
 
     const loggedInUser = await completeLoginService.completeLogin(
@@ -412,7 +577,7 @@ export class AuthController {
       userAgent,
     );
 
-    const tokens = await this.generateTokens(loggedInUser.id);
+    const tokens = await this.authService.generateTokens(loggedInUser.id);
 
     return {
       success: true,
@@ -446,102 +611,6 @@ export class AuthController {
   }
 
   /**
-   * Microsoft SSO callback
-   * POST /auth/callback/microsoft
-   */
-  @Post('callback/microsoft')
-  @HttpCode(HttpStatus.OK)
-  async microsoftCallback(@Body() body: any, @Req() req: Request) {
-    const ip = this.getClientIp(req);
-    const userAgent = req.headers['user-agent'] || 'unknown';
-
-    const profile = {
-      id: body.id,
-      email: body.email,
-      name: body.displayName,
-      firstName: body.givenName,
-      lastName: body.surname,
-      provider: 'microsoft' as const,
-    };
-
-    const result = await this.ssoService.initiateLogin(profile, ip, userAgent);
-
-    if (result.requiresOtp || result.requiresTotp) {
-      return {
-        success: true,
-        requires2FA: true,
-        requiresOtp: result.requiresOtp,
-        requiresTotp: result.requiresTotp,
-        userId: result.userId,
-      };
-    }
-
-    const user = await this.ssoService.completeLogin(
-      result.userId!,
-      undefined,
-      undefined,
-      ip,
-      userAgent,
-    );
-
-    const tokens = await this.generateTokens(user.id);
-
-    return {
-      success: true,
-      user: this.sanitizeUser(user),
-      ...tokens,
-    };
-  }
-
-  /**
-   * Google SSO callback
-   * POST /auth/callback/google
-   */
-  @Post('callback/google')
-  @HttpCode(HttpStatus.OK)
-  async googleCallback(@Body() body: any, @Req() req: Request) {
-    const ip = this.getClientIp(req);
-    const userAgent = req.headers['user-agent'] || 'unknown';
-
-    const profile = {
-      id: body.sub,
-      email: body.email,
-      name: body.name,
-      firstName: body.given_name,
-      lastName: body.family_name,
-      provider: 'google' as const,
-    };
-
-    const result = await this.ssoService.initiateLogin(profile, ip, userAgent);
-
-    if (result.requiresOtp || result.requiresTotp) {
-      return {
-        success: true,
-        requires2FA: true,
-        requiresOtp: result.requiresOtp,
-        requiresTotp: result.requiresTotp,
-        userId: result.userId,
-      };
-    }
-
-    const user = await this.ssoService.completeLogin(
-      result.userId!,
-      undefined,
-      undefined,
-      ip,
-      userAgent,
-    );
-
-    const tokens = await this.generateTokens(user.id);
-
-    return {
-      success: true,
-      user: this.sanitizeUser(user),
-      ...tokens,
-    };
-  }
-
-  /**
    * Get current user
    * GET /auth/me
    */
@@ -562,7 +631,7 @@ export class AuthController {
   @Post('logout')
   @UseGuards(JwtAuthGuard)
   @HttpCode(HttpStatus.OK)
-  async logout(@Req() req: any, @Res({ passthrough: true }) res: Response) {
+  async logout(@Req() req: any, @Res({ passthrough: true }) res: FastifyReply) {
     // Clear cookies
     res.clearCookie('access_token');
     res.clearCookie('refresh_token');
@@ -582,7 +651,7 @@ export class AuthController {
    */
   @Post('refresh')
   @HttpCode(HttpStatus.OK)
-  async refresh(@Req() req: Request) {
+  async refresh(@Req() req: FastifyRequest) {
     const refreshToken =
       req.cookies?.refresh_token || req.headers.authorization?.split(' ')[1];
 
@@ -592,7 +661,7 @@ export class AuthController {
 
     try {
       const payload = this.jwtService.verify(refreshToken);
-      const tokens = await this.generateTokens(payload.sub);
+      const tokens = await this.authService.generateTokens(payload.sub);
 
       return {
         success: true,
@@ -785,25 +854,13 @@ export class AuthController {
     };
   }
 
-  private async generateTokens(userId: string) {
-    const payload = { sub: userId };
-
-    const accessToken = this.jwtService.sign(payload, { expiresIn: '15m' });
-    const refreshToken = this.jwtService.sign(payload, { expiresIn: '7d' });
-
-    return {
-      access_token: accessToken,
-      refresh_token: refreshToken,
-    };
-  }
-
   private sanitizeUser(user: any) {
     const { password, passwordResetToken, otpCode, totpSecret, ...sanitized } =
       user;
     return sanitized;
   }
 
-  private getClientIp(req: Request): string {
+  private getClientIp(req: FastifyRequest): string {
     const forwarded = req.headers['x-forwarded-for'];
     if (typeof forwarded === 'string') {
       return forwarded.split(',')[0].trim();

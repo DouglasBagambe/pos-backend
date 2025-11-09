@@ -24,7 +24,7 @@ export class PermissionsGuard implements CanActivate {
     }
 
     // If it's an AppRole, check permissions
-    if (user.type === 'approle') {
+    if (user.type === 'x-api-key') {
       return requiredPermissions.every((permission) =>
         user.permissions.includes(permission),
       );

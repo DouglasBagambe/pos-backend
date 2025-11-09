@@ -26,7 +26,7 @@ import { AuditModule } from "./modules/audit/audit.module";
 import { databaseConfig } from "./config/orm.config";
 import {allConfigs} from "./config";
 import { validate } from "./config/validate-env";
-import { CombinedAuthGuard } from "./commons/guards/auth.guard";
+import { JwtAuthGuard } from "./commons/guards/auth.guard";
 import { bullConfig } from "./config/bull.config";
 import { mailerConfig } from "./config/mailer.config";
 import { cacheConfig } from "./config/cache.config";
@@ -92,7 +92,7 @@ import { RedisModule } from "./redis/redis.module";
     HealthModule,
   ],
   providers: [
-    { provide: APP_GUARD, useClass: CombinedAuthGuard },
+    { provide: APP_GUARD, useClass: JwtAuthGuard },
     { provide: APP_INTERCEPTOR, useClass: HttpLoggingInterceptor },
     { provide: APP_INTERCEPTOR, useClass: TransformInterceptor },
     { provide: APP_INTERCEPTOR, useClass: AuditInterceptor },

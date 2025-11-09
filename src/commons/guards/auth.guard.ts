@@ -1,21 +1,33 @@
+// jwt-auth.guard.ts
 import {
-  Injectable,
   ExecutionContext,
+  Injectable,
   UnauthorizedException,
 } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
+import { Reflector } from '@nestjs/core';
+import { IS_PUBLIC_KEY } from '../decorators/public.decorator';
 
 @Injectable()
-export class CombinedAuthGuard extends AuthGuard(['jwt', 'approle']) {
+export class JwtAuthGuard extends AuthGuard(['jwt', 'x-api-key']) {
+  constructor(private readonly reflector: Reflector) {
+    super();
+  }
+
   canActivate(context: ExecutionContext) {
-    // Try JWT first, then AppRole
+    // Check if the route is public.
+    const isPublic = this.reflector.getAllAndOverride<boolean>(IS_PUBLIC_KEY, [
+      context.getHandler(),
+      context.getClass(),
+    ]);
+    if (isPublic) {
+      return true;
+    }
     return super.canActivate(context);
   }
 
-  handleRequest(err: any, user: any, info: any) {
-    if (err || !user) {
-      throw err || new UnauthorizedException('Authentication required');
-    }
+  handleRequest(err, user, info) {
+    if (err || !user) throw err || new UnauthorizedException();
     return user;
   }
 }

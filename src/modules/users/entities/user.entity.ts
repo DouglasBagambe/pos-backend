@@ -11,6 +11,7 @@ import {
 } from 'typeorm';
 import { Exclude } from 'class-transformer';
 import {
+  AuthProvider,
   OtpMethod,
   UserRole,
   UserStatus,
@@ -41,8 +42,8 @@ export class User extends BaseEntity<IdType.UUID> {
   @Column({ name: 'phone_number', length: 20, nullable: true })
   phoneNumber?: string;
 
-  @Column({ name: 'auth_provider', length: 50, default: 'local' })
-  authProvider: string;
+  @Column({ name: 'auth_provider', type:'enum', enum: AuthProvider, default: AuthProvider.LOCAL })
+  authProvider: AuthProvider;
 
   @Column({ name: 'external_id', nullable: true, length: 255 })
   externalId?: string;
@@ -225,9 +226,6 @@ export class User extends BaseEntity<IdType.UUID> {
     );
   }
 
-  isMtnUser(): boolean {
-    return this.email.endsWith('@mtn.com') || this.authProvider === 'mtn-ad';
-  }
 
   isLocationKnown(ip: string, country?: string): boolean {
     if (!this.knownLocations || this.knownLocations.length === 0) {

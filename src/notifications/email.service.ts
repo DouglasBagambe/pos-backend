@@ -37,10 +37,7 @@ export class EmailService {
   }
 
   async sendUserApprovedEmail(user: User, approvedBy: string): Promise<void> {
-    const isExternalUser = !user.isMtnUser();
-    const passwordSetupToken = isExternalUser
-      ? await this.generatePasswordSetupLink(user.id)
-      : null;
+    const passwordSetupToken = await this.generatePasswordSetupLink(user.id);
 
     try {
       await this.mailerService.sendMail({
@@ -51,7 +48,7 @@ export class EmailService {
           name: user.getFullName(),
           email: user.email,
           approvedBy,
-          isExternalUser,
+          isExternalUser: user.status,
           passwordSetupLink: passwordSetupToken,
           loginUrl: this.configService.get('PLATFORM_URL'),
           supportEmail: this.configService.get('SUPPORT_EMAIL'),

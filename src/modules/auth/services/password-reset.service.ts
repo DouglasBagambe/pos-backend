@@ -10,7 +10,7 @@ import * as crypto from 'crypto';
 import * as bcrypt from 'bcryptjs';
 import { User } from 'src/modules/users/entities/user.entity';
 import { AuditService } from 'src/modules/audit/audit.service';
-import { OtpMethod } from 'src/commons/shared/enums/user.enums';
+import { AuthProvider, OtpMethod } from 'src/commons/shared/enums/user.enums';
 import { EmailService } from 'src/notifications/email.service';
 import { SmsService } from 'src/notifications/sms.service';
 import { AuditActionEnum } from 'src/commons/shared/enums/audit.enums';
@@ -105,7 +105,7 @@ export class PasswordResetService {
     }
 
     // Check if user is using password authentication
-    if (user.authProvider !== 'local' && user.authProvider !== 'password') {
+    if (user.authProvider !== AuthProvider.LOCAL) {
       throw new BadRequestException(
         `This account uses ${user.authProvider} authentication. Password reset is not available.`,
       );

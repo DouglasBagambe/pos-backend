@@ -9,13 +9,14 @@ import {
 } from 'typeorm';
 import { User } from './user.entity';
 import { BaseEntity, IdType } from 'src/commons/shared/entities/base.entity';
+import { AuthProvider } from 'src/commons/shared/enums/user.enums';
 
 @Entity('login_attempts')
-@Index(['email', 'success', 'attemptedAt'])
+@Index(['username', 'success', 'attemptedAt'])
 @Index(['userId', 'attemptedAt'])
-export class LoginAttempt extends BaseEntity<IdType.UUID> {
-  @PrimaryGeneratedColumn('uuid')
-  id: string;
+export class LoginAttempt extends BaseEntity<IdType.NUMBER> {
+  @PrimaryGeneratedColumn('increment')
+  id: number;
 
   @Column({ type: 'uuid', nullable: true })
   @Index()
@@ -25,12 +26,17 @@ export class LoginAttempt extends BaseEntity<IdType.UUID> {
   @JoinColumn({ name: 'userId' })
   user?: User;
 
-  @Column({ length: 255 })
+  @Column({ length: 255, nullable: true })
   @Index()
-  email: string;
+  username: string;
 
-  @Column({ name: 'auth_provider', length: 50 })
-  authProvider: string; // 'mtn-ad', 'microsoft', 'google', 'local'
+  @Column({
+    name: 'auth_provider',
+    type: 'enum',
+    enum: AuthProvider,
+    nullable: true,
+  })
+  authProvider?: AuthProvider;
 
   @Column({ default: false })
   @Index()
@@ -38,6 +44,9 @@ export class LoginAttempt extends BaseEntity<IdType.UUID> {
 
   @Column({ nullable: true, length: 500 })
   message?: string;
+
+  @Column({ nullable: true, length: 10, default:'pending' })
+  status?: string;
 
   @Column({ type: 'inet' })
   ip: string;

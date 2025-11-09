@@ -3,6 +3,7 @@ import {
   NotFoundException,
   ConflictException,
   BadRequestException,
+  UnauthorizedException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, Not, IsNull, LessThan, In } from 'typeorm';
@@ -75,7 +76,7 @@ export class UserService {
 
     const user = this.userRepository.create({
       ...userData,
-      authProvider: userData.authProvider || 'local',
+      authProvider: userData.authProvider,
       status: UserStatus.ACTIVE,
     });
 
@@ -221,22 +222,28 @@ export class UserService {
     // Check if identifier looks like a phone number
     const isPhoneNumber = /^(\+?\d{7,15}|0\d{9})$/.test(normalized);
 
-    // Optionally normalize local numbers (Uganda example)
-    let phoneQuery: string | undefined;
+    // Check if identifier looks like an email
+    const isEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalized);
+
+    // Build where conditions
+    const where: Record<string, string> = {};
+
     if (isPhoneNumber) {
       // Normalize to E.164 if needed (e.g., replace 07 with +2567)
-      phoneQuery = normalized.startsWith('+')
+      const phoneNumber = normalized.startsWith('+')
         ? normalized
         : normalized.replace(/^0/, '+256');
+
+      where.phoneNumber = phoneNumber;
+    } else if (isEmail) {
+      const email = normalized;
+      where.email = email;
+    } else {
+      // Otherwise treat as username
+      where.username = normalized;
     }
 
-    const where: any[] = [{ email: normalized }, { username: normalized }];
-
-    if (phoneQuery) {
-      where.push({ phoneNumber: phoneQuery });
-    }
-
-    return this.userRepository.findOne({
+    const user = await this.userRepository.findOne({
       where,
       select: [
         'id',
@@ -258,6 +265,7 @@ export class UserService {
         'mfaVerified',
       ],
     });
+    return user;
   }
 
   async approveUser(userId: string, approvedBy: string): Promise<User> {
@@ -281,11 +289,7 @@ export class UserService {
   ): Promise<User> {
     const user = await this.findById(userId);
 
-    if (user.isMtnUser()) {
-      throw new BadRequestException(
-        'MTN users must use Active Directory authentication',
-      );
-    }
+
 
     if (user.authProvider !== AuthProvider.LOCAL) {
       throw new BadRequestException('Only local auth users can set passwords');
