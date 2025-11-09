@@ -233,7 +233,7 @@ export class LoginAttemptService {
   /**
    * Complete login after OTP/TOTP verification.
    */
-  async handleLoginSuccess(data: {
+  async handleLoginSuccess(user: User, data: {
     username: string;
     userId: string;
     otp?: string;
@@ -244,8 +244,8 @@ export class LoginAttemptService {
     authProvider: AuthProvider;
     message?: string;
   }): Promise<User> {
+    try{
     const { userId, otp, totpCode, ip,message, userAgent, authProvider } = data;
-    const user = await this.userService.findById(userId);
 
     // Verify OTP
     if (user.otpEnabled && otp) {
@@ -289,6 +289,10 @@ export class LoginAttemptService {
     }
 
     return user;
+  } catch(error){
+    this.logger.error(`Error in handleLoginSuccess: ${error.message}`);
+    throw error;
+  }
   }
 
   /**

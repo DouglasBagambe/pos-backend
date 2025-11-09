@@ -1,57 +1,80 @@
-import { Injectable, NestInterceptor, ExecutionContext, CallHandler } from '@nestjs/common';
+import {
+  Injectable,
+  NestInterceptor,
+  ExecutionContext,
+  CallHandler,
+  StreamableFile,
+} from '@nestjs/common';
 import { Observable } from 'rxjs';
 import { map } from 'rxjs/operators';
+import { Reflector } from '@nestjs/core';
+
+export const ResponseMessage = (message: string) =>
+  Reflector.createDecorator<string>({
+    key: 'response_message',
+  })(message);
 
 @Injectable()
 export class ResponseInterceptor implements NestInterceptor {
+  constructor(private readonly reflector: Reflector) {}
+
   intercept(context: ExecutionContext, next: CallHandler): Observable<any> {
     const request = context.switchToHttp().getRequest();
+    const response = context.switchToHttp().getResponse();
     const method = request.method;
 
     return next.handle().pipe(
-      map(responseData => {
-        // If already formatted, don't touch it
-        if (
-          responseData &&
-          typeof responseData === 'object' &&
-          'statusCode' in responseData &&
-          'message' in responseData &&
-          'data' in responseData
-        ) {
+      map((responseData) => {
+        // === Skip file or stream responses ===
+        if (responseData instanceof StreamableFile) return responseData;
+        if (response.getHeader('content-type')?.includes('text/event-stream'))
           return responseData;
+
+        // === Unwrap nested { data: { ... } } patterns ===
+        let data = responseData;
+        while (
+          data &&
+          typeof data === 'object' &&
+          'data' in data &&
+          Object.keys(data).length === 1
+        ) {
+          data = data.data; // peel nested layers
         }
 
-        // Auto generate dynamic message based on HTTP method
-        const defaultMessages = {
-          GET: 'Data fetched successfully',
-          POST: 'Created successfully',
-          PUT: 'Updated successfully',
-          PATCH: 'Updated successfully',
-          DELETE: 'Deleted successfully',
+        const customMessage = this.reflector.get<string>(
+          'response_message',
+          context.getHandler(),
+        );
+
+        const defaultMessages: Record<string, string> = {
+          GET: 'Data retrieved successfully',
+          POST: 'Resource created successfully',
+          PUT: 'Resource updated successfully',
+          PATCH: 'Resource updated successfully',
+          DELETE: 'Resource deleted successfully',
         };
 
-        const message = defaultMessages[method] || 'Request successful';
-        const statusCode = context.switchToHttp().getResponse().statusCode;
+        const defaultMessage = defaultMessages[method] || 'Request successful';
+        const statusCode =
+          (data && data.statusCode) || response.statusCode || 200;
+        const message =
+          (data && data.message) || customMessage || defaultMessage;
 
-        // If paginated object (has data and pagination keys), wrap directly
-        if (
-          responseData &&
-          typeof responseData === 'object' &&
-          'data' in responseData &&
-          'pagination' in responseData
-        ) {
-          return {
-            statusCode,
-            message,
-            data: responseData, // no extra nesting
-          };
-        }
+          // remove cyustom message from data as it's now top-level
+          if (data && typeof data === 'object' && 'message' in data) {
+            const { message, ...rest } = data;
+            data = rest;
+          }
 
-        // Else normal wrap
+        // === Ensure final top-level shape ===
+        const finalData =
+          data && typeof data === 'object' && 'data' in data ? data.data : data;
+
         return {
           statusCode,
           message,
-          data: responseData,
+          data: finalData ?? null,
+          timestamp: (data && data.timestamp) || new Date().toISOString(),
         };
       }),
     );

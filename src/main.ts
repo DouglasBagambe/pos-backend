@@ -1,4 +1,4 @@
-import { NestFactory } from "@nestjs/core";
+import { NestFactory, Reflector } from "@nestjs/core";
 import { AppModule } from "./app.module";
 import {
   FastifyAdapter,
@@ -91,7 +91,6 @@ async function bootstrap() {
       res.redirect("/api/docs");
     });
 
-    app.useGlobalInterceptors(new ResponseInterceptor());
     app.useGlobalFilters(new HttpExceptionFilter());
     app.useLogger(["error", "warn", "log", "debug", "verbose"]);
     app.useWebSocketAdapter(new IoAdapter(app));

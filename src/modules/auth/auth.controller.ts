@@ -41,6 +41,7 @@ import {
   VerifyPasswordResetOTPDto,
   ResetPasswordNewDto,
   UnifiedLoginDto,
+  LoginUserResponseDto,
 } from './dto/auth.dto';
 import { AuthProvider, OtpMethod } from 'src/commons/shared/enums/user.enums';
 import { UserService } from 'src/modules/users/services/users.service';
@@ -85,7 +86,11 @@ export class AuthController {
   @Post('login')
   @Public()
   @HttpCode(HttpStatus.OK)
-  async login(@Body() loginDto: UnifiedLoginDto, @Req() req: FastifyRequest, @Res() res: FastifyReply) {
+  async login(
+    @Body() loginDto: UnifiedLoginDto,
+    @Req() req: FastifyRequest,
+    @Res({ passthrough: true }) res: FastifyReply,
+  ): Promise<LoginUserResponseDto> {
     try {
       const ip = this.getClientIp(req);
       const userAgent = req.headers['user-agent'] || 'unknown';
@@ -150,8 +155,22 @@ export class AuthController {
           HttpStatus.UNAUTHORIZED,
         );
       }
+      this.logger.log(
+        `User authenticated successfully, proceeding to login: ${user.username}`,
+      );
 
-      const result = await this.authService.login(user, req, user.authProvider, res);
+      const result = await this.authService.login(
+        user,
+        req,
+        user.authProvider,
+        res,
+      );
+      this.logger.log(
+        `Login successful for user: ${JSON.stringify(user.username, null, 2)}`,
+      );
+      console.log(
+        `Login successful for user: ${JSON.stringify(result, null, 2)}`,
+      );
       return result;
     } catch (error) {
       this.logger.error(
@@ -254,7 +273,7 @@ export class AuthController {
         existingUser,
         req,
         AuthProvider.GOOGLE,
-        res
+        res,
       );
 
       // Redirect to frontend with token
@@ -282,7 +301,10 @@ export class AuthController {
   @Public()
   @Get('microsoft/callback')
   @UseGuards(MicrosoftAuthGuard)
-  async microsoftAuthRedirect(@Req() req: FastifyRequest, @Res() res: FastifyReply) {
+  async microsoftAuthRedirect(
+    @Req() req: FastifyRequest,
+    @Res() res: FastifyReply,
+  ) {
     try {
       const { user } = req;
       const ip = this.getClientIp(req);
@@ -336,7 +358,7 @@ export class AuthController {
         existingUser,
         req,
         AuthProvider.MICROSOFT,
-        res
+        res,
       );
 
       // Redirect to frontend with token

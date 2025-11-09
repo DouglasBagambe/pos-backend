@@ -58,7 +58,8 @@ export class AuthService {
     authProvider: AuthProvider,
     reply: FastifyReply,
   ): Promise<LoginUserResponseDto> {
-    // Step 6: Password is correct - check if 2FA is required
+    try{
+      this.logger.log(`Starting login process for user: ${user.email}`);
     const requiresOtp = user.otpEnabled;
     const requiresTotp = user.totpEnabled;
     const loginAttemptPayload = {
@@ -69,16 +70,24 @@ export class AuthService {
       authProvider,
       status: 'pending',
     };
+
+    const result: LoginUserResponseDto={ requiresOtp, requiresTotp, message: 'Login successful' };
+    const tokens = await this.createSessionTokens(user, req.ip, req.headers['user-agent'] || '');
+    
     if (requiresOtp || requiresTotp) {
+      this.logger.log(`MFA required for user: ${user.email} (OTP: ${requiresOtp}, TOTP: ${requiresTotp})`);
       // Send OTP if enabled
+      
       if (requiresOtp) {
-  
+          this.logger.log(`Generating and sending OTP for user: ${user.email}`);
           await this.otpService.generateAndSendOtp(user.id, user.otpMethod);
       }
+      this.loginAttemptService.handleLoginSuccess(user, loginAttemptPayload);
+
+      return result;
+    }
       
-      const result: LoginUserResponseDto={ requiresOtp, requiresTotp, success: true };
-      const tokens = await this.createSessionTokens(user, req.ip, req.headers['user-agent'] || '');
-     if(!requiresTotp || !requiresOtp){
+
       loginAttemptPayload.status = 'successful';
       // add tokens to result
       const userData = plainToInstance(UserResponseDto, user, { excludeExtraneousValues: true });
@@ -99,12 +108,23 @@ export class AuthService {
           sameSite: 'strict',
           maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
         });
-     }
-     this.loginAttemptService.handleLoginSuccess(loginAttemptPayload);
-    
+        this.logger.log('MFA not required, tokens set in cookies');
+     
+     this.loginAttemptService.handleLoginSuccess(user, loginAttemptPayload);
       return result;
-    }
+    
+  }  catch(error){
+    this.logger.error(`Login error for user ${user.email}: ${error.message}`);
+    this.loginAttemptService.handleLoginFailure({
+      username: user.email,
+      ip: req.ip,
+      userAgent: req.headers['user-agent'] || '',
+      authProvider,
+      message: error.message,
+    });
+    throw error;
   }
+}
 
   async validateUser(
     email: string,
@@ -137,6 +157,7 @@ export class AuthService {
     ipAddress: string,
     userAgent?: string,
   ): Promise<TokenPair> {
+    try{
     const sessionId = uuidv4();
     const accessTokenJti = uuidv4();
     const refreshTokenJti = uuidv4();
@@ -154,7 +175,6 @@ export class AuthService {
     };
 
     const refreshPayload: JwtPayload = {
-      jti: refreshTokenJti,
       sub: user.id,
       email: user.email,
       roles,
@@ -163,12 +183,10 @@ export class AuthService {
     };
 
     const accessToken = this.jwtService.sign(accessPayload, {
-      jwtid: accessTokenJti,
       expiresIn: '15m',
     });
 
     const refreshToken = this.jwtService.sign(refreshPayload, {
-      jwtid: refreshTokenJti,
       expiresIn: '7d',
     });
 
@@ -202,6 +220,10 @@ export class AuthService {
       accessTokenExpires,
       refreshTokenExpires,
     };
+  } catch(error){
+    this.logger.error(`Error in createSessionTokens: ${error.message}`);
+    throw error;
+  }
   }
 
   async refreshTokens(

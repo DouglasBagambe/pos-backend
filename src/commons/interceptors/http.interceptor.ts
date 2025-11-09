@@ -111,6 +111,7 @@ export class HttpLoggingInterceptor implements NestInterceptor {
 
   intercept(context: ExecutionContext, next: CallHandler): Observable<any> {
     const req = context.switchToHttp().getRequest();
+    const res = context.switchToHttp().getResponse();
 
     // request id (reset daily)
     const now = new Date();
@@ -138,11 +139,16 @@ export class HttpLoggingInterceptor implements NestInterceptor {
       'pin',
       'oldPassword',
       'newPassword',
+      'confirmPassword',
+      'tokens',
+      'accessToken',
+      'refreshToken',
       'access_token',
       'refresh_token',
       'token',
       'otp',
       'secret',
+      'mfaSecret',
     ]);
 
     // read-only enforcement
@@ -165,7 +171,7 @@ export class HttpLoggingInterceptor implements NestInterceptor {
             ip,
             host,
             ua,
-            payload: payloadStr, // string, not parsed
+            payload: payloadStr,
           });
         }
         return throwError(
@@ -201,17 +207,32 @@ export class HttpLoggingInterceptor implements NestInterceptor {
       });
     }
 
-    // --- Response logging (separate entry) ---
+    // --- Response logging with filtered data ---
     return next.handle().pipe(
       tap((data) => {
         const duration = Date.now() - start;
+        const statusCode = res.statusCode || 200;
+
         if (shouldSample() && levelEnabled('info')) {
+          // ✅ Filter sensitive data from response
           const filtered = sanitize(data, [
+            'password',
+            'passcode',
+            'pin',
+            'oldPassword',
+            'newPassword',
+            'confirmPassword',
+            'tokens',
+            'accessToken',
+            'refreshToken',
             'access_token',
             'refresh_token',
             'token',
+            'otp',
             'secret',
+            'mfaSecret',
           ]);
+
           const resPreview = jsonPreview(filtered, {
             maxString: 200,
             maxArray: 50,
@@ -219,15 +240,16 @@ export class HttpLoggingInterceptor implements NestInterceptor {
             maxDepth: 50,
           });
 
+          // ✅ Put response data in "data" object
           logPlain('Response', {
             ts: new Date().toISOString(),
             requestId,
             user: userLabel(user),
             method,
             url,
-            status: 200,
+            status: statusCode,
             timeMs: duration,
-            response: resPreview,
+            data: resPreview, // ✅ Nested in "data" key
           });
         }
       }),
@@ -235,7 +257,6 @@ export class HttpLoggingInterceptor implements NestInterceptor {
         const duration = Date.now() - start;
         const status = err?.status ?? 500;
 
-        // Optional: preview the error response too
         const errPreview = jsonPreview(
           {
             name: err?.name,

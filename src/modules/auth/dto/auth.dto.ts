@@ -305,9 +305,8 @@ export class LoginUserResponseDto {
     refreshTokenExpires: Date;
   };
 
-  @ApiProperty({ example: true, description: 'Indicates if login was successful' })
-  success: boolean;
-
   @ApiPropertyOptional({ description: 'User details' })
   user?: UserResponseDto;
+  @ApiPropertyOptional({ example: 'Additional message about login status' })
+  message?: string;
 }

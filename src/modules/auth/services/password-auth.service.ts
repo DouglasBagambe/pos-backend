@@ -39,6 +39,7 @@ export class PasswordAuthService {
       authProvider:AuthProvider
   }
   ): Promise<Boolean> {
+    try{
     const { password,} = data;
     data.authProvider = AuthProvider.LOCAL;
 
@@ -58,10 +59,13 @@ export class PasswordAuthService {
         ...data,
         message: 'Invalid password',
       });
-      throw new UnauthorizedException('Invalid email or password');
+      throw new UnauthorizedException('Wrong credentials provided');
     }
      return true;
 
-
+  } catch (error) {
+    this.logger.error(`Error during password authentication: ${error.message}`);
+    throw error;  
   }
+}
 }

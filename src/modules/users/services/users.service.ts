@@ -67,11 +67,17 @@ export class UserService {
    */
   async create(userData: CreateUserDto): Promise<User> {
     // Check if user already exists
-    const existingUser = await this.findByEmail(userData.email);
+    const existingUser = await this.findByEmail(userData.email.toLowerCase());
     if (existingUser) {
       throw new ConflictException(
         `User with email '${userData.email}' already exists`,
       );
+    }
+    
+    // hash password if provided
+    if (userData.password) {
+      const hashedPassword = await bcrypt.hash(userData.password, 12);
+      userData.password = hashedPassword;
     }
 
     const user = this.userRepository.create({
@@ -176,7 +182,7 @@ export class UserService {
   async findById(id: string): Promise<User> {
     const user = await this.userRepository.findOne({
       where: { id },
-      relations: ['memberships', 'memberships.tenant', 'roles'],
+      relations: ['memberships', 'memberships.tenant'],
     });
 
     if (!user) {

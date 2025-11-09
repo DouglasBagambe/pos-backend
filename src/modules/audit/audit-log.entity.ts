@@ -17,14 +17,16 @@ import { User } from '../users/entities/user.entity';
 @Index(['actionType'])
 @Index(['resourceType'])
 @Index(['timestamp'])
+@Index(['sequence'])
 // 🔹 composite index for tenant + action + time analytics
 @Index('idx_audit_tenant_action_time', ['tenantId', 'actionType', 'timestamp'])
+// actorId + resourceType + resourceId for quick lookups
+@Index('idx_audit_actor_resource', ['actorId', 'resourceType', 'resourceId'])
 export class AuditLog {
   @PrimaryGeneratedColumn('uuid')
   id: string;
 
   @Column({ type: 'bigint', generated: 'increment' })
-  @Index() // helps with sequential verification
   sequence: number;
 
   @Column({ name: 'attempt_id', nullable: true })
@@ -101,6 +103,5 @@ export class AuditLog {
 
   @ManyToOne(() => User, { nullable: true })
   @JoinColumn({ name: 'actor_id' })
-  @Index()
   actor: User;
 }

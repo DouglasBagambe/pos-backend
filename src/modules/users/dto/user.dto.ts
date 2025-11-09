@@ -82,6 +82,8 @@ export class CreateUserDto {
   @IsOptional()
   authProvider?: AuthProvider;
 
+  password?: string; 
+
   @ApiPropertyOptional({
     example: 'user-uuid',
     description: 'ID of user who created this account',
