@@ -3,7 +3,6 @@ import {
   NotFoundException,
   ConflictException,
   BadRequestException,
-  UnauthorizedException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, Not, IsNull, LessThan, In } from 'typeorm';
@@ -16,8 +15,8 @@ import {
   OtpMethod,
   UserStatus,
 } from 'src/commons/shared/enums/user.enums';
-import { Membership } from 'src/modules/tenants/entities/membership.entity';
 import { NumberFormatter } from 'src/commons/utils/formatNumber';
+import { RedisCacheService } from 'src/commons/shared/services/redis-cache.service';
 
 @Injectable()
 export class UserService {
@@ -25,6 +24,7 @@ export class UserService {
   constructor(
     @InjectRepository(User)
     private readonly userRepository: Repository<User>,
+    private redisCacheService: RedisCacheService,
   ) {}
 
   /**
@@ -43,6 +43,10 @@ export class UserService {
       // User exists, return them
       return user;
     }
+if (userData.password) {
+      const hashedPassword = await bcrypt.hash(userData.password, 12);
+      userData.password = hashedPassword;
+}
 
     // User doesn't exist, create new one
     user = this.userRepository.create({
@@ -73,7 +77,7 @@ export class UserService {
         `User with email '${userData.email}' already exists`,
       );
     }
-    
+
     // hash password if provided
     if (userData.password) {
       const hashedPassword = await bcrypt.hash(userData.password, 12);
@@ -156,6 +160,10 @@ export class UserService {
     phoneNumber?: string,
   ): Promise<User | null> {
     const where: any[] = [];
+    const cached = await this.redisCacheService.getCachedUser(email || phoneNumber);
+    if (cached) {
+      return cached;
+    }
 
     if (email) {
       where.push({ email: email.toLowerCase() });
@@ -171,15 +179,24 @@ export class UserService {
       return null;
     }
 
-    return this.userRepository.findOne({
+    const user = await this.userRepository.findOne({
       where,
     });
+    if (user) {
+      const key = email || phoneNumber;
+      await this.redisCacheService.cacheUser(key, user);
+    }
+    return user;  
   }
 
   /**
    * Find user by ID with tenant memberships
    */
   async findById(id: string): Promise<User> {
+    const cached = await this.redisCacheService.getCachedUser(id);
+    if (cached) {
+      return cached;
+    }
     const user = await this.userRepository.findOne({
       where: { id },
       relations: ['memberships', 'memberships.tenant'],
@@ -188,6 +205,7 @@ export class UserService {
     if (!user) {
       throw new NotFoundException('User not found');
     }
+    await this.redisCacheService.cacheUser(id, user);
 
     return user;
   }
@@ -196,33 +214,69 @@ export class UserService {
    * Find user with their tenants and roles in each
    */
   async findUserWithTenants(userId: string): Promise<any> {
+    const cached = await this.redisCacheService.getCachedUser(userId);
+    if (cached) {
+      return cached;
+    }
     const memberships = await this.userRepository.find({
       where: { id: userId },
       relations: ['memberships'],
     });
 
+    if (!memberships) {
+      throw new NotFoundException('User not found');
+    }
+    await this.redisCacheService.cacheUser(userId, memberships);
     return memberships;
   }
 
   async findByEmail(email: string): Promise<User | null> {
-    return this.userRepository.findOne({
+    const cached = await this.redisCacheService.getCachedUser(email);
+    if (cached) {
+      return cached;
+    }
+    const user= this.userRepository.findOne({
       where: { email: email.toLowerCase() },
     });
+    if (user) {
+      await this.redisCacheService.cacheUser(email, user);
+    }
+    return user;
   }
 
   async findByUsername(username: string): Promise<User | null> {
-    return this.userRepository.findOne({
+    const cached = await this.redisCacheService.getCachedUser(username);
+    if (cached) {
+      return cached;
+    }
+    const user= this.userRepository.findOne({
       where: { username: username.toLowerCase() },
     });
+    if (user) {
+      await this.redisCacheService.cacheUser(username, user);
+    }
+    return user;
   }
 
   async findByPhoneNumber(phoneNumber: string): Promise<User | null> {
-    return this.userRepository.findOne({
+    const cached = await this.redisCacheService.getCachedUser(phoneNumber);
+    if (cached) {
+      return cached;
+    }
+    const user= this.userRepository.findOne({
       where: { phoneNumber },
     });
+    if (user) {
+      await this.redisCacheService.cacheUser(phoneNumber, user);
+    }
+    return user;
   }
 
   async findAuthUser(identifier: string): Promise<User | null> {
+    const cached = await this.redisCacheService.getCachedUser(identifier);
+    if (cached) {
+      return cached;
+    }
     const normalized = identifier.trim().toLowerCase();
 
     // Check if identifier looks like a phone number
@@ -271,6 +325,9 @@ export class UserService {
         'mfaVerified',
       ],
     });
+    if (user) {
+      await this.redisCacheService.cacheUser(identifier, user);
+    }
     return user;
   }
 
@@ -294,8 +351,6 @@ export class UserService {
     token?: string,
   ): Promise<User> {
     const user = await this.findById(userId);
-
-
 
     if (user.authProvider !== AuthProvider.LOCAL) {
       throw new BadRequestException('Only local auth users can set passwords');
@@ -352,7 +407,7 @@ export class UserService {
     updatedBy?: string,
   ): Promise<User> {
     const user = await this.findById(userId);
-
+  
     // Don't allow updating certain fields
     delete data.id;
     delete data.email;
@@ -370,7 +425,14 @@ export class UserService {
       };
     }
 
-    return this.userRepository.save(user);
+    // update cache after saving using email, phoneNumber, username, and id as keys
+    const updatedUser = await this.userRepository.save(user);
+    await this.redisCacheService.cacheUser(user.email, updatedUser);
+    await this.redisCacheService.cacheUser(user.phoneNumber, updatedUser);
+    await this.redisCacheService.cacheUser(user.username, updatedUser);
+    await this.redisCacheService.cacheUser(user.id, updatedUser);
+
+    return updatedUser;
   }
 
   async suspendUser(userId: string, suspendedBy: string): Promise<User> {
@@ -455,20 +517,30 @@ export class UserService {
   }
 
   async updateLastLogin(userId: string, ip: string): Promise<void> {
-    await this.userRepository.update(userId, {
+    const updated = await this.userRepository.update(userId, {
       lastLoginAt: new Date(),
       lastLoginIp: ip,
       failedLoginAttempts: 0,
     });
+    // save to cache
+    await this.redisCacheService.cacheUser(userId, updated);
   }
 
   async saveUpdatedUser(user: User): Promise<User> {
-    return this.userRepository.save(user);
+    const updatedUser = this.userRepository.save(user);
+    // update cache after saving using email, phoneNumber, username, and id as keys
+    await this.redisCacheService.cacheUser(user.email, updatedUser);
+    await this.redisCacheService.cacheUser(user.phoneNumber, updatedUser);
+    await this.redisCacheService.cacheUser(user.username, updatedUser);
+    await this.redisCacheService.cacheUser(user.id, updatedUser);
+
+    return updatedUser;
   }
 
   async deleteUser(userId: string): Promise<void> {
     const user = await this.findById(userId);
     await this.userRepository.softDelete(user.id);
+    await this.redisCacheService.invalidateUser(userId);
   }
 
   async updateOnlineStatus(userId: string, online: boolean): Promise<void> {
@@ -506,13 +578,15 @@ export class UserService {
     const user = await this.findById(userId);
     user.mfaEnabled = true;
     user.otpMethod = method;
-    await this.userRepository.save(user);
+    const saved = await this.userRepository.save(user);
+    this.redisCacheService.cacheUser(userId, saved);
   }
 
   async disableOtp(userId: string): Promise<void> {
     const user = await this.findById(userId);
     user.mfaEnabled = false;
     user.otpMethod = null;
-    await this.userRepository.save(user);
+    const saved = await this.userRepository.save(user);
+    this.redisCacheService.cacheUser(userId, saved);
   }
 }

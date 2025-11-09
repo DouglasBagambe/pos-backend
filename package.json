@@ -69,6 +69,7 @@
     "bullmq": "^5.62.1",
     "cache-manager": "^7.2.4",
     "cache-manager-ioredis": "^2.1.0",
+    "cache-manager-ioredis-yet": "^2.1.2",
     "cacheable": "^2.1.1",
     "class-transformer": "^0.5.1",
     "class-validator": "^0.14.2",
