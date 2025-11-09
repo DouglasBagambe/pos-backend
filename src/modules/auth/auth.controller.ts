@@ -168,9 +168,6 @@ export class AuthController {
       this.logger.log(
         `Login successful for user: ${JSON.stringify(user.username, null, 2)}`,
       );
-      console.log(
-        `Login successful for user: ${JSON.stringify(result, null, 2)}`,
-      );
       return result;
     } catch (error) {
       this.logger.error(

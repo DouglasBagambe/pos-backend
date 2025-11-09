@@ -32,7 +32,6 @@ import { mailerConfig } from "./config/mailer.config";
 import { cacheConfig } from "./config/cache.config";
 import { NotificationsModule } from "./notifications/notifications.module";
 import { RedisModule } from "./redis/redis.module";
-import { RedisConfig } from './config/redis.config';
 
 @Module({
   imports: [

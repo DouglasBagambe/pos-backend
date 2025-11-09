@@ -58,7 +58,7 @@ export class LocationService {
       const response = await firstValueFrom(
         this.httpService.get(`https://ipapi.co/${ip}/json/`),
       );
-
+      console.log(response.data);
       const location: LocationData = {
         ip,
         country: response.data.country_name,
@@ -98,28 +98,27 @@ export class LocationService {
         `Unusual login location for user ${user.email}: ${location.city}, ${location.country}`,
       );
 
-      await this.emailService.sendUnusualLocationEmail(
+      this.emailService.sendUnusualLocationEmail(
         user,
         location,
         timestamp,
       );
 
       if (user.phoneNumber) {
-        await this.smsService.sendUnusualLocationSms(
+        this.smsService.sendUnusualLocationSms(
           user.phoneNumber,
           `${location.city || 'Unknown'}, ${location.country}`,
         );
       }
     }
 
-    await this.addKnownLocation(user.id, location);
-    await this.userService.updateUser(user.id, {
-      lastLoginLocation: {
+    this.addKnownLocation(user.id, location);
+    this.userService.updateLastLoginLocation(user.id,
+      {
         country: location.country,
         city: location.city,
         latitude: location.latitude,
         longitude: location.longitude,
-      },
     });
   }
 
@@ -154,7 +153,7 @@ export class LocationService {
       }
     }
 
-    await this.userService.updateUser(userId, { knownLocations });
+    this.userService.updateKnownLocation(userId, knownLocations);
   }
 
   /**
