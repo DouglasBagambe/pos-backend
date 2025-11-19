@@ -297,6 +297,9 @@ export class LoginUserResponseDto {
   @ApiProperty({ example: true, description: 'Indicates if TOTP is required' })
   requiresTotp: boolean;
 
+  @ApiPropertyOptional({ description: 'User ID for 2FA verification' })
+  userId?: string;
+
   @ApiPropertyOptional({ description: 'JWT access and refresh tokens' })
   tokens?: {
     accessToken: string;

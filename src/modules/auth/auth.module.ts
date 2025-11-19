@@ -29,8 +29,8 @@ import { UserSession } from 'src/modules/users/entities/user-session.entity';
 import { LoginAttempt } from 'src/modules/users/entities/login-attempt.entity';
 import { NotificationsModule } from 'src/notifications/notifications.module';
 import { TenantsModule } from 'src/modules/tenants/tenant.module';
-import { MicrosoftStrategy } from './strategies/microsoft.strategy';
-import { GoogleStrategy } from './strategies/google.strategy';
+// import { MicrosoftStrategy } from './strategies/microsoft.strategy';
+// import { GoogleStrategy } from './strategies/google.strategy';
 import { AuthService } from './services/auth.service';
 
 @Module({
@@ -72,8 +72,8 @@ import { AuthService } from './services/auth.service';
     // Strategies
     JwtStrategy,
     ApiRoleStrategy,
-    MicrosoftStrategy,
-    GoogleStrategy,
+    // MicrosoftStrategy,
+    // GoogleStrategy,
   ],
   exports: [AuthService],
 })

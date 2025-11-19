@@ -84,6 +84,8 @@ export class AuthService {
       }
       this.loginAttemptService.handleLoginSuccess(user, loginAttemptPayload);
 
+      // Add userId for 2FA verification
+      Object.assign(result, { userId: user.id });
       return result;
     }
       

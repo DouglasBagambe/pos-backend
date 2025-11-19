@@ -17,14 +17,14 @@ import cookie from "@fastify/cookie";
 import { setupSwagger } from "./config/swagger.config";
 import { ResponseInterceptor } from "./commons/interceptors/response.interceptor";
 import { HttpExceptionFilter } from "./commons/filters/http-exception.filter";
-import { ensureLocalhostSSL } from "./commons/utils/ssl.util";
+// import { ensureLocalhostSSL } from "./commons/utils/ssl.util";
 
 async function bootstrap() {
   try {
-    const httpsOptions = await ensureLocalhostSSL();
+    // const httpsOptions = await ensureLocalhostSSL();
     const fastifyAdapter = new FastifyAdapter({
       logger: true,
-      https: httpsOptions,
+      // https: httpsOptions,
       trustProxy: true,
 
     });
