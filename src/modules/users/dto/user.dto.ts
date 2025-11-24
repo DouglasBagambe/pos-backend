@@ -614,6 +614,14 @@ export class UserResponseDto {
   @ApiPropertyOptional({ type: [String], example: ['ADMIN', 'MANAGER'] })
   @Expose()
   roles?: string[];
+
+  @ApiProperty({ example: true })
+  @Expose()
+  totpEnabled: boolean;
+
+  @ApiProperty({ example: true })
+  @Expose()
+  totpVerified: boolean;
 }
 
 export class UserListResponseDto {

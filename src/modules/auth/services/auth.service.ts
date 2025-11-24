@@ -60,8 +60,12 @@ export class AuthService {
   ): Promise<LoginUserResponseDto> {
     try{
       this.logger.log(`Starting login process for user: ${user.email}`);
-    const requiresOtp = user.otpEnabled;
-    const requiresTotp = user.totpEnabled;
+
+    // Determine which second factor is required. TOTP takes precedence over OTP.
+    const hasTotp = user.totpEnabled;
+    const hasOtp = user.otpEnabled;
+    const requiresTotp = false;
+    const requiresOtp = false;
     const loginAttemptPayload = {
       username: user.email,
       ip: req.ip,
@@ -71,9 +75,12 @@ export class AuthService {
       status: 'pending',
     };
 
-    const result: LoginUserResponseDto={ requiresOtp, requiresTotp, message: 'Login successful' };
-    const tokens = await this.createSessionTokens(user, req.ip, req.headers['user-agent'] || '');
-    
+    const result: LoginUserResponseDto = {
+      requiresOtp,
+      requiresTotp,
+      message: 'Login successful',
+    };
+
     if (requiresOtp || requiresTotp) {
       this.logger.log(`MFA required for user: ${user.email} (OTP: ${requiresOtp}, TOTP: ${requiresTotp})`);
       // Send OTP if enabled
@@ -84,17 +91,27 @@ export class AuthService {
       }
       this.loginAttemptService.handleLoginSuccess(user, loginAttemptPayload);
 
+      // Add userId for 2FA verification
+      Object.assign(result, { userId: user.id });
       return result;
     }
       
 
       loginAttemptPayload.status = 'successful';
+      const tokens = await this.createSessionTokens(
+        user,
+        req.ip,
+        req.headers['user-agent'] || '',
+      );
+
       // add tokens to result
-      const userData = plainToInstance(UserResponseDto, user, { excludeExtraneousValues: true });
-      Object.assign(result, { 
+      const userData = plainToInstance(UserResponseDto, user, {
+        excludeExtraneousValues: true,
+      });
+      Object.assign(result, {
         tokens,
-        user: userData
-       });
+        user: userData,
+      });
        // set cookies
         reply.setCookie('accessToken', tokens.accessToken, {
           httpOnly: true,

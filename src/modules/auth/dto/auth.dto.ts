@@ -169,6 +169,11 @@ export class DisableTotpDto {
   @IsString()
   @Matches(/^\d{6}$/, { message: 'TOTP code must be 6 digits' })
   totpCode: string;
+
+  @ApiPropertyOptional({ example: '2f94acb7-8c4a-4f65-b33c-b06d3aefc14f' })
+  @IsString()
+  @IsOptional()
+  userId?: string;
 }
 
 /**
@@ -296,6 +301,9 @@ export class LoginUserResponseDto {
 
   @ApiProperty({ example: true, description: 'Indicates if TOTP is required' })
   requiresTotp: boolean;
+
+  @ApiPropertyOptional({ description: 'User ID for 2FA verification' })
+  userId?: string;
 
   @ApiPropertyOptional({ description: 'JWT access and refresh tokens' })
   tokens?: {

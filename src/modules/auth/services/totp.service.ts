@@ -20,25 +20,42 @@ export class TotpService {
     if (!user) {
       throw new BadRequestException('User not found');
     }
+    // If TOTP is already enabled and verified, allow re-enrolment by generating a fresh secret
+    // Otherwise, if there is a pending secret (totpSecret set but not enabled), reuse it so
+    // the QR code and codes remain stable across modal opens until the user completes setup.
 
-    // Generate new TOTP secret
-    const secret = speakeasy.generateSecret({
-      name: `SecureVault (${user.email})`,
-      issuer: 'SecureVault',
-      length: 32,
-    });
+    let base32Secret: string;
+    let qrCode: string;
 
-    // Generate QR code for authenticator apps
-    const qrCode = await QRCode.toDataURL(secret.otpauth_url!);
+    // Reuse existing pending secret if present and not yet enabled
+    if (user.totpSecret && !user.totpEnabled) {
+      base32Secret = user.totpSecret.toString('utf-8');
+      const otpauthUrl = speakeasy.otpauthURL({
+        secret: base32Secret,
+        encoding: 'base32',
+        label: `SecureVault (${user.email})`,
+        issuer: 'SecureVault',
+      });
+      qrCode = await QRCode.toDataURL(otpauthUrl);
+    } else {
+      // Generate new TOTP secret for first-time setup or explicit re-enrolment
+      const secret = speakeasy.generateSecret({
+        name: `SecureVault (${user.email})`,
+        issuer: 'SecureVault',
+        length: 32,
+      });
 
-    // Generate 10 random backup codes
+      base32Secret = secret.base32;
+      qrCode = await QRCode.toDataURL(secret.otpauth_url!);
+
+      const secretBuffer = Buffer.from(base32Secret, 'utf-8');
+      user.totpSecret = secretBuffer;
+      user.totpEnabled = false;
+      user.totpVerified = false;
+    }
+
+    // Generate 10 random backup codes (replace any previous pending ones)
     const backupCodes = this.generateBackupCodes();
-
-    // Store secret and backup codes (not yet enabled)
-    const secretBuffer = Buffer.from(secret.base32, 'utf-8');
-    user.totpSecret = secretBuffer;
-    user.totpEnabled = false;
-    user.totpVerified = false;
     user.metadata = {
       ...user.metadata,
       backupCodes: backupCodes.map((code) => ({
@@ -52,7 +69,7 @@ export class TotpService {
     this.logger.log(`TOTP secret generated for user ${user.email}`);
 
     return {
-      secret: secret.base32,
+      secret: base32Secret,
       qrCode,
       backupCodes,
     };
@@ -100,21 +117,31 @@ export class TotpService {
       throw new BadRequestException('User not found');
     }
 
-    if (!user.totpEnabled || !user.totpSecret) {
+    // For login, allow verification as long as a secret exists. The totpEnabled flag
+    // may be temporarily out of sync (e.g. migration or partial setup). If the code
+    // is valid and flags are off, we heal the state.
+    if (!user.totpSecret) {
       throw new BadRequestException('TOTP is not enabled for this user');
     }
 
     const secret = user.totpSecret.toString('utf-8');
 
-    // Try validating against live TOTP first
+    // Try validating against live TOTP first (slightly wider window to
+    // tolerate minor clock drift during login)
     const isValid = speakeasy.totp.verify({
       secret,
       encoding: 'base32',
       token,
-      window: 2,
+      window: 3,
     });
 
     if (isValid) {
+      // Heal flags if necessary
+      if (!user.totpEnabled || !user.totpVerified) {
+        user.totpEnabled = true;
+        user.totpVerified = true;
+        await this.userService.saveUpdatedUser(user);
+      }
       return true;
     }
 

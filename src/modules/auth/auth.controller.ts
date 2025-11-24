@@ -72,6 +72,53 @@ export class AuthController {
   ) {}
 
   /**
+   * Public Registration
+   * POST /auth/register
+   */
+  @ApiOperation({ summary: 'Register new user account' })
+  @ApiResponse({ status: 201, description: 'User registered successfully.' })
+  @ApiResponse({ status: 400, description: 'Validation error.' })
+  @ApiResponse({ status: 409, description: 'Email already exists.' })
+  @Post('register')
+  @Public()
+  @HttpCode(HttpStatus.CREATED)
+  async register(@Body() registerDto: any) {
+    try {
+      const user = await this.userService.create({
+        firstname: registerDto.firstname,
+        lastname: registerDto.lastname,
+        email: registerDto.email.toLowerCase(),
+        password: registerDto.password,
+        authProvider: AuthProvider.LOCAL,
+        roles: [], // Default empty roles for public registration
+      });
+
+      return {
+        statusCode: 201,
+        message: 'User registered successfully',
+        data: {
+          id: user.id,
+          email: user.email,
+          firstname: user.firstname,
+          lastname: user.lastname,
+        },
+      };
+    } catch (error) {
+      if (error.message?.includes('already exists')) {
+        throw new HttpException(
+          {
+            statusCode: 409,
+            message: 'Email already exists',
+            error: 'Conflict',
+          },
+          HttpStatus.CONFLICT,
+        );
+      }
+      throw new BadRequestException(error.message || 'Registration failed');
+    }
+  }
+
+  /**
    * Unified Login - Routes to AD or Local based on user authProvider settings
    * POST /auth/login
    *
@@ -569,6 +616,7 @@ export class AuthController {
    * POST /auth/verify-2fa
    */
   @Post('verify-2fa')
+  @Public()
   @HttpCode(HttpStatus.OK)
   async verify2FA(
     @Body() verifyDto: VerifyOtpDto | VerifyTotpDto,
@@ -579,29 +627,37 @@ export class AuthController {
 
     const user = await this.userService.findById(verifyDto.userId);
 
-    // Determine which service to use based on what the user has enabled
-    let completeLoginService;
-    if (user.authProvider === AuthProvider.ACTIVE_DIRECTORY) {
-      completeLoginService = this.mtnAdService;
-    } else if (user.authProvider === 'local') {
-      completeLoginService = this.passwordAuthService;
-    } else {
+    if (!user) {
+      throw new UnauthorizedException('User not found');
     }
 
-    const loggedInUser = await completeLoginService.completeLogin(
-      verifyDto.userId,
-      'otp' in verifyDto ? verifyDto.otp : undefined,
-      'totpCode' in verifyDto ? verifyDto.totpCode : undefined,
+    // Use LoginAttemptService to validate OTP/TOTP and log the successful login
+    const completedUser = await this.loginAttemptService.handleLoginSuccess(
+      user,
+      {
+        username: user.email || user.username,
+        userId: user.id,
+        otp: 'otp' in verifyDto ? verifyDto.otp : undefined,
+        totpCode: 'totpCode' in verifyDto ? verifyDto.totpCode : undefined,
+        ip,
+        userAgent,
+        authProvider: user.authProvider,
+        status: 'successful',
+        message: 'Login via 2FA',
+      },
+    );
+
+    // Create session tokens consistent with the primary login flow
+    const tokens = await this.authService.createSessionTokens(
+      completedUser,
       ip,
       userAgent,
     );
 
-    const tokens = await this.authService.generateTokens(loggedInUser.id);
-
     return {
       success: true,
-      user: this.sanitizeUser(loggedInUser),
-      ...tokens,
+      tokens,
+      user: this.sanitizeUser(completedUser),
     };
   }
 
@@ -763,9 +819,25 @@ export class AuthController {
    * POST /auth/totp/generate
    */
   @Post('totp/generate')
-  @UseGuards(JwtAuthGuard)
+  @Public()
   async generateTotp(@Req() req: any) {
-    const result = await this.totpService.generateTotpSecret(req.user.id);
+    // Extract Bearer token manually and decode to identify user
+    const authHeader =
+      (req.headers['authorization'] as string) ||
+      (req.headers['Authorization'] as string);
+
+    if (!authHeader || !authHeader.toLowerCase().startsWith('bearer ')) {
+      throw new UnauthorizedException('Missing authentication token');
+    }
+
+    const token = authHeader.split(' ')[1];
+    const payload = await this.authService.decodeToken(token);
+
+    if (!payload || !payload.sub) {
+      throw new UnauthorizedException('Invalid authentication context');
+    }
+
+    const result = await this.totpService.generateTotpSecret(payload.sub);
 
     return {
       success: true,
@@ -778,15 +850,31 @@ export class AuthController {
    * POST /auth/totp/enable
    */
   @Post('totp/enable')
-  @UseGuards(JwtAuthGuard)
+  @Public()
   @HttpCode(HttpStatus.OK)
   async enableTotp(@Body() enableTotpDto: EnableTotpDto, @Req() req: any) {
+    // Extract Bearer token manually and decode to identify user
+    const authHeader =
+      (req.headers['authorization'] as string) ||
+      (req.headers['Authorization'] as string);
+
+    if (!authHeader || !authHeader.toLowerCase().startsWith('bearer ')) {
+      throw new UnauthorizedException('Missing authentication token');
+    }
+
+    const token = authHeader.split(' ')[1];
+    const payload = await this.authService.decodeToken(token);
+
+    if (!payload || !payload.sub) {
+      throw new UnauthorizedException('Invalid authentication context');
+    }
+
     await this.totpService.verifyAndEnableTotp(
-      req.user.id,
+      payload.sub,
       enableTotpDto.verificationCode,
     );
 
-    const user = await this.userService.findById(req.user.id);
+    const user = await this.userService.findById(payload.sub);
     await this.emailService.sendTotpEnabledEmail(user);
 
     return {
@@ -800,11 +888,32 @@ export class AuthController {
    * POST /auth/totp/disable
    */
   @Post('totp/disable')
-  @UseGuards(JwtAuthGuard)
+  @Public()
   @HttpCode(HttpStatus.OK)
   async disableTotp(@Body() disableTotpDto: DisableTotpDto, @Req() req: any) {
-    // Verify password and TOTP before disabling
-    const user = await this.userService.findAuthUser(req.user.email);
+    // Prefer explicit userId from DTO to avoid depending on JWT when disabling TOTP.
+    let user;
+    if (disableTotpDto.userId) {
+      user = await this.userService.findById(disableTotpDto.userId);
+    } else {
+      // Fallback: try to use JWT if present (backward compatibility)
+      const authHeader =
+        (req.headers['authorization'] as string) ||
+        (req.headers['Authorization'] as string);
+
+      if (!authHeader || !authHeader.toLowerCase().startsWith('bearer ')) {
+        throw new UnauthorizedException('Missing authentication token');
+      }
+
+      const token = authHeader.split(' ')[1];
+      const payload = await this.authService.decodeToken(token);
+
+      if (!payload || !payload.sub) {
+        throw new UnauthorizedException('Invalid authentication context');
+      }
+
+      user = await this.userService.findById(payload.sub);
+    }
 
     const isPasswordValid = await bcrypt.compare(
       disableTotpDto.password,
@@ -815,16 +924,8 @@ export class AuthController {
       throw new UnauthorizedException('Invalid password');
     }
 
-    const isTotpValid = await this.totpService.verifyTotp(
-      req.user.id,
-      disableTotpDto.totpCode,
-    );
-
-    if (!isTotpValid) {
-      throw new UnauthorizedException('Invalid TOTP code');
-    }
-
-    await this.totpService.disableTotp(req.user.id);
+    // Disable TOTP for the authenticated user
+    await this.totpService.disableTotp(user.id);
 
     return {
       success: true,

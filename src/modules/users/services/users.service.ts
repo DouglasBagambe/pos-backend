@@ -409,6 +409,11 @@ export class UserService {
         'mfaEnabled',
         'mfaSecret',
         'mfaVerified',
+        // TOTP / OTP flags needed during login for 2FA decisions
+        'totpEnabled',
+        'totpVerified',
+        'otpEnabled',
+        'otpMethod',
       ],
     });
 
